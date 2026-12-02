@@ -304,6 +304,8 @@ jobs:
         run: python3 scripts/test_check_prod_modules_pin.py
       - name: Run prod modules-promote tests (GOL-2346 Leg B money guard)
         run: python3 scripts/test_prod_modules_promote.py
+      - name: Run deploy-window alert mute tests (Keep maintenance window, warnings only)
+        run: python3 scripts/test_obs_maintenance_window.py
       - name: Run prod auto-upgrade-add tests (image-addon gate before a module joins AUTO_UPGRADE_MODULES)
         run: python3 scripts/test_prod_auto_upgrade_add.py
       - name: Run prod odoo-image-apply tests (GOL-3939 digest gate, .env pin, -u pass, rollback)

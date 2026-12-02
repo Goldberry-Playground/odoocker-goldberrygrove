@@ -364,6 +364,16 @@ class Droplet:
             path = os.path.join(self.bin, name)
             self._write(path, body)
             os.chmod(path, 0o755)
+        # Stub for scripts/obs-maintenance-window.sh: records its argv (one call
+        # per line) so tests can assert when the deploy-window mute fires,
+        # without ever reaching Keep. FAKE_MUTE_RC models a failing helper.
+        self.mute_cmd = os.path.join(self.bin, "fake-obs-mute")
+        self.mute_log = os.path.join(self.state, "mute_calls")
+        self._write(self.mute_cmd,
+                    '#!/usr/bin/env bash\n'
+                    'echo "$*" >> "$FAKE_STATE/mute_calls"\n'
+                    'exit "${FAKE_MUTE_RC:-0}"\n')
+        os.chmod(self.mute_cmd, 0o755)
 
     @staticmethod
     def _write(path, body):
@@ -382,6 +392,7 @@ class Droplet:
             POLL_INTERVAL="1",
             SYNC_TIMEOUT="2",
             UPGRADE_TIMEOUT="2",
+            OBS_MUTE_CMD=self.mute_cmd,
         )
         if confirm is not None:
             env["CONFIRM"] = confirm
@@ -390,6 +401,12 @@ class Droplet:
         return subprocess.run(
             ["bash", SCRIPT], env=env, capture_output=True, text=True
         )
+
+    def mute_calls(self):
+        if not os.path.exists(self.mute_log):
+            return []
+        with open(self.mute_log) as fh:
+            return [line.rstrip("\n") for line in fh]
 
     def env_text(self):
         with open(self.envfile) as fh:
@@ -1578,6 +1595,61 @@ def test_printify_does_not_disturb_stripe_or_perenual():
               all(d.container_env(k) == "" for k in PRINTIFY_KEYS))
         check("printify-with-stripe-one-backup", len(d.compose_backups()) == 1)
         check("printify-with-stripe-no-perenual", "PERENUAL_API_KEY=" not in d.env_text())
+    finally:
+        d.cleanup()
+
+
+def test_deploy_mute_opens_on_promote():
+    """A real promote opens the Keep warning mute exactly once, BEFORE the odoo
+    restart, sized by OBS_MUTE_MINUTES (default 30) and tagged with the SHA."""
+    d = Droplet()
+    try:
+        r = d.run(confirm="PROMOTE")
+        check("mute-promote-exit-0", r.returncode == 0, f"rc={r.returncode} {r.stderr[-400:]}")
+        check("mute-called-once", d.mute_calls() == [f"30 modules promote {NEW[:12]}"],
+              str(d.mute_calls()))
+        check("mute-announced-before-restart",
+              0 <= r.stdout.find("muting Grove warning alerts") < r.stdout.find("restarting odoo"),
+              r.stdout[:800])
+    finally:
+        d.cleanup()
+
+
+def test_deploy_mute_not_on_preflight():
+    """The read-only pre-flight touches nothing -- including Keep."""
+    d = Droplet()
+    try:
+        r = d.run()
+        check("mute-preflight-exit-0", r.returncode == 0, r.stderr[-400:])
+        check("mute-preflight-not-called", d.mute_calls() == [], str(d.mute_calls()))
+    finally:
+        d.cleanup()
+
+
+def test_deploy_mute_opt_out_and_minutes():
+    d = Droplet()
+    try:
+        d.run(confirm="PROMOTE", extra_env={"OBS_MUTE": "0"})
+        check("mute-opt-out", d.mute_calls() == [], str(d.mute_calls()))
+    finally:
+        d.cleanup()
+    d = Droplet()
+    try:
+        d.run(confirm="PROMOTE", extra_env={"OBS_MUTE_MINUTES": "45"})
+        check("mute-minutes-override",
+              d.mute_calls() == [f"45 modules promote {NEW[:12]}"], str(d.mute_calls()))
+    finally:
+        d.cleanup()
+
+
+def test_deploy_mute_failure_never_blocks_promote():
+    """Muting is a courtesy: a broken helper must not stop the money path."""
+    d = Droplet()
+    try:
+        r = d.run(confirm="PROMOTE", extra_env={"FAKE_MUTE_RC": "1"})
+        check("mute-fail-promote-exit-0", r.returncode == 0, f"rc={r.returncode} {r.stderr[-400:]}")
+        check("mute-fail-still-restarted", d.odoo_restarted())
+        check("mute-fail-warns", "alert mute helper failed" in r.stderr, r.stderr[-400:])
     finally:
         d.cleanup()
 
