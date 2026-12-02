@@ -16,6 +16,9 @@ windowed mean was 0.63s), and a row rule on _count matched any 5xx ever.
                       spike, and a minimum request count.
   real-bucket-bound   p95 rules compare against a bucket Beyla actually
                       emits; a non-bound le matches no rows and never fires.
+  products-slow-floor the /products warning needs >= 3 slow requests: at
+                      ~37 req/5m on prod, 2 stray >1s requests (5.1%) paged
+                      on 12-02 with no deploy (GOL-4139).
 
     python3 scripts/test_red_alert_rules.py
 """
@@ -24,6 +27,7 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 import sys
 import unittest
 from pathlib import Path
@@ -76,6 +80,41 @@ class RedRules(unittest.TestCase):
             with self.subTest(rule=rule["name"]):
                 trig = rule["trigger_condition"]
                 self.assertEqual((trig["operator"], trig["threshold"]), (">=", 1))
+
+
+def _products_rule_rows(total: int, slow: int) -> list[tuple]:
+    """Run the /products rule's SQL over one cumulative series that saw
+    `total` requests in the window, `slow` of them over 1s."""
+    rule = next(r for r in _red_rules() if r["name"] == "odoo-products-latency-warning")
+    db = sqlite3.connect(":memory:")
+    db.execute(f"CREATE TABLE {rule['stream_name']} (service_name, http_route, le, value, "
+               "service_instance_id, http_request_method, http_response_status_code, start_time)")
+    series = ("odoo", "/grove/api/v1/products")
+    tail = ("i-1", "GET", "200", 1000)
+    # Cumulative counters: window start reads 500 on both buckets, window end
+    # adds `total` to le=inf and `total - slow` to le=1.
+    db.executemany(f"INSERT INTO {rule['stream_name']} VALUES (?,?,?,?,?,?,?,?)", [
+        (*series, "inf", 500, *tail),
+        (*series, "inf", 500 + total, *tail),
+        (*series, "1", 500, *tail),
+        (*series, "1", 500 + total - slow, *tail),
+    ])
+    return db.execute(rule["query_condition"]["sql"]).fetchall()
+
+
+class ProductsSlowFloor(unittest.TestCase):
+    def test_two_slow_of_37_does_not_fire(self):
+        self.assertEqual(_products_rule_rows(37, 2), [])
+
+    def test_three_slow_of_37_fires(self):
+        self.assertEqual(_products_rule_rows(37, 3), [("/grove/api/v1/products", 37, 3)])
+
+    def test_ratio_still_applies_above_the_floor(self):
+        # 3 of 100 is 3% -- under the 5% ratio, so the floor alone must not fire it.
+        self.assertEqual(_products_rule_rows(100, 3), [])
+
+    def test_min_request_count_still_applies(self):
+        self.assertEqual(_products_rule_rows(19, 5), [])
 
 
 if __name__ == "__main__":

@@ -1724,7 +1724,7 @@
       "query_condition": {
         "type": "sql",
         "conditions": null,
-        "sql": "SELECT http_route, total, slow FROM (SELECT http_route, sum(CASE WHEN le = 'inf' THEN d ELSE 0 END) AS total, sum(CASE WHEN le = 'inf' THEN d ELSE 0 END) - sum(CASE WHEN le = '1' THEN d ELSE 0 END) AS slow FROM (SELECT http_route, le, max(value) - min(value) AS d FROM http_server_request_duration_bucket WHERE service_name = 'odoo' AND http_route = '/grove/api/v1/products' AND le IN ('1', 'inf') GROUP BY http_route, le, service_instance_id, http_request_method, http_response_status_code, start_time) w GROUP BY http_route) t WHERE total >= 20 AND slow > total * 0.05",
+        "sql": "SELECT http_route, total, slow FROM (SELECT http_route, sum(CASE WHEN le = 'inf' THEN d ELSE 0 END) AS total, sum(CASE WHEN le = 'inf' THEN d ELSE 0 END) - sum(CASE WHEN le = '1' THEN d ELSE 0 END) AS slow FROM (SELECT http_route, le, max(value) - min(value) AS d FROM http_server_request_duration_bucket WHERE service_name = 'odoo' AND http_route = '/grove/api/v1/products' AND le IN ('1', 'inf') GROUP BY http_route, le, service_instance_id, http_request_method, http_response_status_code, start_time) w GROUP BY http_route) t WHERE total >= 20 AND slow >= 3 AND slow > total * 0.05",
         "promql": null,
         "promql_condition": null,
         "aggregation": null,
@@ -1751,7 +1751,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RED — Odoo /products p95 >1s. Cache miss or Postgres scan; check KeyDB hit rate. Runbook: docs/RUNBOOKS.md#odoo-latency  [intent: p95(http_server_request_duration) where service_name='odoo' AND http_route='/grove/api/v1/products' > 1s over 5m]  [rule: p95 > 1s (exact bucket bound) over 5m] [11-03: Beyla 1.9.4 exports CUMULATIVE histograms (no delta option; cumulativetodelta drops min/max), so the old row rule on _max/_count matched the slowest request / any 5xx since Beyla started and stayed on. SQL now counts requests IN THE WINDOW as per-series max(value) - min(value); start_time in the series key absorbs counter resets; min 20 requests per window. One alert row = condition met.]",
+      "description": "RED — Odoo /products p95 >1s. Cache miss or Postgres scan; check KeyDB hit rate. Runbook: docs/RUNBOOKS.md#odoo-latency  [intent: p95(http_server_request_duration) where service_name='odoo' AND http_route='/grove/api/v1/products' > 1s over 5m]  [rule: p95 > 1s (exact bucket bound) over 5m] [11-03: Beyla 1.9.4 exports CUMULATIVE histograms (no delta option; cumulativetodelta drops min/max), so the old row rule on _max/_count matched the slowest request / any 5xx since Beyla started and stayed on. SQL now counts requests IN THE WINDOW as per-series max(value) - min(value); start_time in the series key absorbs counter resets; min 20 requests per window. One alert row = condition met.] [12-02 GOL-4139: floor of 3 slow requests; ~37 req/5m on prod made 2 stray >1s requests (5.1%) page.]",
       "enabled": true,
       "tz_offset": 0
     },
