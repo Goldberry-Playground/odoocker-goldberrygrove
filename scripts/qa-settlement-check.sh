@@ -46,11 +46,11 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PAYLOAD="$HERE/qa-settlement-check.py"
 
 # Validate everything spliced into the remote command BEFORE touching the droplet.
-if [ -n "$ORDER" ] && ! printf '%s' "$ORDER" | grep -Eq '^S[0-9]{4,6}$'; then
+if [ -n "$ORDER" ] && ! grep -Eq '^S[0-9]{4,6}$' <<<"$ORDER"; then
   echo "ERROR: ORDER must look like S00412 (got: $ORDER)" >&2
   exit 2
 fi
-if ! printf '%s' "$SHIP_COST" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,2})?$'; then
+if ! grep -Eq '^[0-9]{1,3}(\.[0-9]{1,2})?$' <<<"$SHIP_COST"; then
   echo "ERROR: SHIP_COST must be a dollar amount like 9.00 (got: $SHIP_COST)" >&2
   exit 2
 fi

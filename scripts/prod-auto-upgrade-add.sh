@@ -71,15 +71,15 @@ esac
 
 die() { echo "ERROR: $*" >&2; exit 3; }
 
-printf '%s' "$MODULE" | grep -Eq '^[a-z][a-z0-9_]*$' || die "MODULE must be a bare module name"
+grep -Eq '^[a-z][a-z0-9_]*$' <<<"$MODULE" || die "MODULE must be a bare module name"
 for A in $REQUIRE_ADDONS; do
-  printf '%s' "$A" | grep -Eq '^[a-z][a-z0-9_]*$' || die "REQUIRE_ADDONS entry '$A' is not a bare module name"
+  grep -Eq '^[a-z][a-z0-9_]*$' <<<"$A" || die "REQUIRE_ADDONS entry '$A' is not a bare module name"
 done
 
 # --- gate 1: the module is in the tree Leg B will promote to -------------------
 if [ "$MODE" = "apply" ]; then
   [ -n "$TARGET_REF" ] || die "TARGET_REF is required for --apply (the grove-odoo-modules sha Leg B will promote to)"
-  printf '%s' "$TARGET_REF" | grep -Eq '^[0-9a-f]{40}$' || die "TARGET_REF must be a 40-char lowercase sha"
+  grep -Eq '^[0-9a-f]{40}$' <<<"$TARGET_REF" || die "TARGET_REF must be a 40-char lowercase sha"
   command -v gh >/dev/null 2>&1 || die "gh CLI is needed to prove TARGET_REF carries ${MODULE}/__manifest__.py"
   gh api "repos/${GOM_REPO}/contents/${MODULE}/__manifest__.py?ref=${TARGET_REF}" --jq .path >/dev/null 2>&1 \
     || die "${MODULE}/__manifest__.py is NOT at ${GOM_REPO}@${TARGET_REF:0:12}. Appending it would crash-loop odoo at boot."

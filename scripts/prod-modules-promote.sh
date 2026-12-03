@@ -257,7 +257,7 @@ esac
 # Validate locally so a typo fails before we ever reach the droplet. This is
 # the same 40-char-hex contract var.custom_modules_ref's own validation block
 # enforces (GOL-892) -- a branch name here would make compose fail at `up`.
-printf '%s' "${TARGET_REF}" | grep -Eq '^[0-9a-f]{40}$' \
+grep -Eq '^[0-9a-f]{40}$' <<<"${TARGET_REF}" \
   || die "TARGET_REF must be a full 40-char lowercase hex commit SHA (got: ${TARGET_REF})"
 
 if [ -n "${CONFIRM}" ] && [ "${CONFIRM}" != "PROMOTE" ]; then
@@ -272,7 +272,7 @@ fi
 # value.
 PERENUAL_CONVERGE=0
 if [ -n "${PERENUAL_API_KEY}" ]; then
-  printf '%s' "${PERENUAL_API_KEY}" | grep -Eq '^[A-Za-z0-9._~+/=:-]{8,200}$' \
+  grep -Eq '^[A-Za-z0-9._~+/=:-]{8,200}$' <<<"${PERENUAL_API_KEY}" \
     || die "PERENUAL_API_KEY must be a plain API token with NO whitespace or shell
        metacharacters (A-Za-z0-9 and . _ ~ + / = : - only, 8-200 chars). Value not
        echoed. cloud-init writes it unquoted into the bash-sourced /etc/grove/.env."
