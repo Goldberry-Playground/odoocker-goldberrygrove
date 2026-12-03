@@ -231,6 +231,24 @@ def main() -> int:
         any("-target=digitalocean_droplet.odoo" in ln for ln in teardown),
     )
 
+    # The post-destroy readback must ask doctl for JSON. doctl 2.x rejects
+    # `--format` / `--no-header` on `databases firewalls list`; with the error
+    # swallowed, an intact allowlist read as empty and the script printed a
+    # false EXPOSURE (Train #6 teardown, 2026-12-03). A readback that cannot
+    # tell "call failed" from "no rules" is not a readback.
+    readback = [ln for ln in teardown if "databases firewalls list" in ln and "echo" not in ln]
+    check(
+        "qa-l3-teardown.sh has no live `doctl databases firewalls list` readback "
+        "-- the post-destroy trusted-sources tripwire is gone",
+        len(readback) > 0,
+    )
+    check(
+        "qa-l3-teardown.sh reads the PG allowlist with `--format`/`--no-header`, which "
+        "doctl 2.x rejects on `databases firewalls list` -- use `-o json` so a failed "
+        "call cannot be mistaken for an empty allowlist",
+        all("--format" not in ln and "--no-header" not in ln and "-o json" in ln for ln in readback),
+    )
+
     if failures:
         for f in failures:
             print(f"FAIL {f}", file=sys.stderr)

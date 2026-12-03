@@ -187,8 +187,24 @@ else
       echo "grove-qa-l3-pg is gone (expected for mode 'all')."
     fi
   else
-    RULES="$(doctl databases firewalls list "$PG_ID" --format Type,Value --no-header 2>/dev/null || true)"
-    if [ -z "${RULES//[[:space:]]/}" ]; then
+    # Ask for JSON, never `--format/--no-header`: doctl 2.x rejects those flags
+    # on `databases firewalls list` ("unknown flag: --format"). The old line
+    # swallowed that error with `2>/dev/null || true`, read the empty string as
+    # "no rules", and printed EXPOSURE on a healthy allowlist (found on the
+    # Train #6 teardown, 2026-12-03). So a FAILED readback and an EMPTY
+    # allowlist are now two different answers: only a successful call that
+    # returns zero rules is an exposure.
+    if ! RULES_JSON="$(doctl databases firewalls list "$PG_ID" -o json 2>&1)"; then
+      echo "!! READBACK FAILED -- could not list trusted sources (doctl said:"
+      echo "$RULES_JSON" | head -3 | sed 's/^/!!   /'
+      echo "!! ). This is NOT proof of exposure and NOT proof of safety."
+      echo "!! Check by hand: DO console > Databases > grove-qa-l3-pg >"
+      echo "!! Settings > Trusted sources. It MUST NOT be empty."
+    elif ! RULES="$(printf '%s' "$RULES_JSON" | jq -r '.[] | "\(.type)\t\(.value)"' 2>/dev/null)"; then
+      echo "!! READBACK FAILED -- doctl answered but the output was not the"
+      echo "!! expected JSON list (is jq installed?). Check by hand: DO console"
+      echo "!! > Databases > grove-qa-l3-pg > Settings > Trusted sources."
+    elif [ -z "${RULES//[[:space:]]/}" ]; then
       echo "!! ============================================================"
       echo "!! EXPOSURE: grove-qa-l3-pg has NO trusted sources. Its public"
       echo "!! endpoint is now password-only, and it holds real order data."
