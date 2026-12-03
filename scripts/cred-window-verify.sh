@@ -168,12 +168,20 @@ section_paperclip() {
   local tok url host
   tok="$(op_read "op://Goldberry Grove - Admin/AgenticOS Infra/paperclip_board_key")"
   if [ -z "$tok" ]; then say "  paperclip_board_key FIELD MISSING / unreadable"; return; fi
+  local cid="${PAPERCLIP_COMPANY_ID:-6a74334e-9dd3-4491-8cd5-da418e970a2e}" code
   url="${PAPERCLIP_API_URL:-https://paperclip.gatheringatthegrove.com}"
   host="${url#https://}"; host="${host#http://}"; host="${host%%/*}"
   # In-cluster path bypasses Cloudflare Access; the Host header is mandatory.
-  printf '  GET /api/companies/%s -> %s\n' "${PAPERCLIP_COMPANY_ID:-<set PAPERCLIP_COMPANY_ID>}" \
-    "$(curl -s -o /dev/null -w '%{http_code}' -m 30 -H "Host: $host" -H "Authorization: Bearer $tok" \
-       "http://paperclip-server:3100/api/companies/${PAPERCLIP_COMPANY_ID:-}")"
+  code="$(curl -s -o /dev/null -w '%{http_code}' -m 30 -H "Host: $host" -H "Authorization: Bearer $tok" \
+       "http://paperclip-server:3100/api/companies/$cid")"
+  if [ "$code" = "000" ]; then
+    # Off-cluster (e.g. a laptop): paperclip-server does not resolve; use the public URL.
+    code="$(curl -s -o /dev/null -w '%{http_code}' -m 30 -H "Authorization: Bearer $tok" \
+         "$url/api/companies/$cid")"
+    printf '  GET %s/api/companies/%s -> %s\n' "$url" "$cid" "$code"
+  else
+    printf '  GET (in-cluster) /api/companies/%s -> %s\n' "$cid" "$code"
+  fi
 }
 
 # ── Stripe: /v1/account per tenant key (read-only; prints acct id + livemode) ─
