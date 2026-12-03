@@ -151,13 +151,21 @@ jobs:
           # Empty description is fine: discord-status.sh maps "" -> null.
           DETAIL=$(grep -E '^( *DRIFT|note:|firewall:)' fw.out | head -12 | head -c 1200 || true)
 
+          # The copy-paste fix check-firewall.sh prints (doctl add/remove-rules).
+          # NOT `terraform apply -target=digitalocean_firewall.obs`: -target
+          # pulls module.obs_droplet in, whose baseline plan is a REPLACE.
+          # Same `|| true` reasoning as above. Capped under Discord's
+          # 1024-char field limit.
+          FIX=$(grep -E '^fix: ' fw.out | sed 's/^fix: //' | head -c 1000 || true)
+          [ -n "$FIX" ] || FIX="see run log; never terraform apply -target=digitalocean_firewall.obs (pulls the droplet in = replace)"
+
           bash scripts/discord-status.sh \
             --status="$STATUS" \
             --workflow=obs-firewall-drift.yml \
             --run-url="$RUN_URL" \
             --title="$TITLE" \
             --description="$DETAIL" \
-            --field "reconcile=terraform -chdir=$OBS_DIR apply -target=digitalocean_firewall.obs" \
+            --field "reconcile=$FIX" \
             --quiet-success || true
 
       # Re-assert the check's result as the run conclusion. Without this the

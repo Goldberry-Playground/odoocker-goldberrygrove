@@ -206,10 +206,22 @@ droplets="$(jq -r '.droplet_ids | join(",")' <<<"$fw")"
 echo "firewall: $FW_NAME  status=$status  droplet_ids=[$droplets]"
 [ "$status" = "succeeded" ] || echo "  ! status is '$status', not 'succeeded' -- a prior apply may be incomplete"
 
+fw_id="$(jq -r '.id' <<<"$fw")"
+
 drift=0
+# Every expected rule is tcp with ONE source per rule (main.tf uses a dynamic
+# block per CIDR/tag), so each MISSING/UNEXPECTED value maps 1:1 onto a doctl
+# rule spec. Collected here and printed as `fix:` lines at the end.
+add_rules=()
+remove_rules=()
 report() { # port, kind, marker, values...
   local port="$1" kind="$2" marker="$3"; shift 3
-  for v in "$@"; do echo "  DRIFT :$port $marker $kind $v"; drift=1; done
+  local spec
+  for v in "$@"; do
+    echo "  DRIFT :$port $marker $kind $v"; drift=1
+    spec="protocol:tcp,ports:$port,$kind:$v"
+    if [ "$marker" = MISSING ]; then add_rules+=("$spec"); else remove_rules+=("$spec"); fi
+  done
 }
 
 live_ports="$(jq -r '.inbound_rules[].ports' <<<"$fw" | sort -u)"
@@ -254,15 +266,31 @@ if [ "$drift" -eq 0 ]; then
   echo "OK: live $FW_NAME matches the declared sources"
   exit 0
 fi
+# Copy-paste reconcile commands, one `fix:` line each. obs-firewall-drift.yml
+# lifts these into the Discord alert's `reconcile` field.
+[ "${#add_rules[@]}" -gt 0 ] && \
+  echo "fix: doctl compute firewall add-rules $fw_id --inbound-rules \"${add_rules[*]}\""
+[ "${#remove_rules[@]}" -gt 0 ] && \
+  echo "fix: doctl compute firewall remove-rules $fw_id --inbound-rules \"${remove_rules[*]}\""
+
 cat >&2 <<'EOF'
 
-Drift detected. Reconcile from code (never by hand in the DO UI):
-  terraform -chdir=infra/terraform/environments/observability plan  -target=digitalocean_firewall.obs
-  terraform -chdir=infra/terraform/environments/observability apply -target=digitalocean_firewall.obs
-Check the "declared sources:" line above first. If admin/ingest/automation came
-from terraform.tfvars rather than the variables.tf default, the tfvars value is
-what will be applied -- a tfvars value silently beats the codified default, and
-that shadowing is how grove-obs-fw drifted to the lone stale 74.47.41.38/32
-while prod/QA carried Josh's rotated address (ADR-010).
+Drift detected. Check the "declared sources:" line above first. If
+admin/ingest/automation came from terraform.tfvars rather than the variables.tf
+default, the tfvars value is what Terraform would apply -- a tfvars value
+silently beats the codified default, and that shadowing is how grove-obs-fw
+drifted to the lone stale 74.47.41.38/32 while prod/QA carried Josh's rotated
+address (ADR-010).
+
+Reconcile with the `fix:` doctl line(s) above. They add/remove exactly the
+rules the code declares, one source per rule (the same shape main.tf builds),
+so a later Terraform plan of this firewall shows no diff.
+
+Do NOT reconcile with `terraform apply -target=digitalocean_firewall.obs`.
+The firewall sets droplet_ids = [module.obs_droplet.droplet_id], so -target
+pulls module.obs_droplet into the plan too, and that module's baseline plan
+is "must be replaced" (destroys grove-obs: new IP, Keep SQLite lost). Only use
+Terraform here after a full plan shows no change on module.obs_droplet.
+An UNDECLARED port or an absent tag has no fix: line -- fix main.tf or the tag.
 EOF
 exit 1
