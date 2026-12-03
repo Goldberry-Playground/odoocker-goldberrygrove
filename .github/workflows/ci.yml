@@ -83,6 +83,9 @@ jobs:
   # Dial-up 2026-06-29: severity raised error → warning after PR #127
   # fixed all warning-level findings. Next dial-up after style-level
   # findings are cleaned up: severity → style.
+  # GOL-4151: shellcheck version is PINNED. `stable` floated to v0.12.0
+  # (2026-12-03) and its new SC2337 rule reddened main on untouched
+  # scripts. Bump deliberately, in a PR that also fixes the new findings.
   shellcheck:
     name: shellcheck (scripts/)
     runs-on: ubuntu-latest
@@ -97,6 +100,7 @@ jobs:
         with:
           scandir: ./scripts
           severity: warning
+          version: v0.11.0
 
   cloud-init-ascii:
     name: cloud-init ASCII guard
