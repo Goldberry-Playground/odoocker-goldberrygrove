@@ -184,6 +184,18 @@ back for the next train.
 Steps 3–5 are Leg B (modules) and step 6 is Leg A (storefronts); the script
 header explains why they cannot be one workflow.
 
+> **Warnings are muted for 30 minutes from step 4.** The odoo restart makes the
+> synthetic journeys and the `/products` RED rule slow for a few minutes, which
+> used to page `synthetic-latency-warning` and `odoo-products-latency-warning`
+> on every promote. Step 4 now opens a Keep maintenance window for
+> **warning-severity alerts only** (`scripts/obs-maintenance-window.sh`);
+> criticals still page. It needs the admin IP (Keep's `:8080` on grove-obs) and
+> the `obs_keep_webhook_token` field in 1Password. If either is missing, it
+> prints a WARNING and the promote carries on unmuted. `OBS_MUTE=0` skips it,
+> and `OBS_MUTE_MINUTES=<n>` changes the length. To mute around any other prod
+> restart (an image apply, a hand restart), run it yourself first:
+> `scripts/obs-maintenance-window.sh 30 "odoo image apply"`.
+
 > **Always pass `target_sha` explicitly at step 6**, as the table does. If you
 > ever leave it **blank**, it does **not** mean "grove-sites `main` HEAD": since
 > #821 (merged 2026-10-01) a blank input resolves to the newest `main` commit with

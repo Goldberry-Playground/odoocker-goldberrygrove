@@ -167,6 +167,11 @@
 #   TARGET_REF=<40-char sha> CONFIRM=PROMOTE scripts/prod-modules-promote.sh
 #   PROD_HOST=<user@host> TARGET_REF=<sha> CONFIRM=PROMOTE ...        # override the alias
 #
+# A CONFIRM=PROMOTE run first opens a 30-minute Keep maintenance window for
+# WARNING alerts (criticals still page) so the restart's latency blip does not
+# page Discord -- scripts/obs-maintenance-window.sh, fail-open. OBS_MUTE=0 skips
+# it; OBS_MUTE_MINUTES=<n> resizes it.
+#
 # After a successful run, converge committed HCL onto the now-live pin:
 #   gh workflow run reconcile-modules-pin.yml -f modules_sha=<TARGET_REF>
 ###############################################################################
@@ -227,6 +232,12 @@ STRIPE_TAX_TENANTS="${STRIPE_TAX_TENANTS:-GOLDBERRY GGG NURSERY}"
 # behaviour. The key list is exposed only so the test harness can see it.
 PRINTIFY_PASSTHROUGH="${PRINTIFY_PASSTHROUGH:-}"
 PRINTIFY_KEYS="${PRINTIFY_KEYS:-PRINTIFY_API_TOKEN PRINTIFY_SHOP_ID PRINTIFY_WEBHOOK_SECRET PRINTIFY_DRY_RUN}"
+
+# Deploy-window alert mute (see the block after the banner). Minutes, and the
+# helper to call -- the override exists only for the test harness.
+OBS_MUTE="${OBS_MUTE:-1}"
+OBS_MUTE_MINUTES="${OBS_MUTE_MINUTES:-30}"
+OBS_MUTE_CMD="${OBS_MUTE_CMD:-$(cd "$(dirname "$0")" && pwd)/obs-maintenance-window.sh}"
 
 die() { echo "ERROR: $*" >&2; exit 2; }
 
@@ -372,6 +383,21 @@ if [ "${MODE}" = "preflight" ]; then
   echo "         Re-run with CONFIRM=PROMOTE to execute."
 fi
 echo
+
+# Deploy-window alert mute. The odoo restart below makes the synthetic journeys
+# and the /products RED rule slow for a few minutes, so their WARNING rules
+# paged Discord after every promote (2026-12-02, 14:01Z). Open a Keep
+# maintenance window for warnings only -- criticals still page -- BEFORE the
+# restart, long enough to cover the upgrade plus the 5-minute alert windows.
+# Fail-open by design (scripts/obs-maintenance-window.sh exits 0 on any
+# failure); the `|| echo` only covers the helper itself being missing.
+# OBS_MUTE=0 skips it. OBS_MUTE_CMD exists so the test harness can stub it.
+if [ "${MODE}" = "promote" ] && [ "${OBS_MUTE}" != "0" ]; then
+  echo ">> muting Grove warning alerts for ${OBS_MUTE_MINUTES}m (Keep maintenance window)"
+  "${OBS_MUTE_CMD}" "${OBS_MUTE_MINUTES}" "modules promote ${TARGET_REF:0:12}" \
+    || echo "WARNING: alert mute helper failed (${OBS_MUTE_CMD}); continuing -- expect latency warnings in Discord" >&2
+  echo
+fi
 
 # The optional secret goes over STDIN, not argv: the remote payload is visible
 # in the droplet's process list while it runs, so interpolating a key into it
