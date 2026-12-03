@@ -94,23 +94,23 @@ esac
 die() { echo "ERROR: $*" >&2; exit 3; }
 
 if [ -n "$IMAGE_TAG" ]; then
-  printf '%s' "$IMAGE_TAG" | grep -Eq '^[0-9a-f]{40}$' \
+  grep -Eq '^[0-9a-f]{40}$' <<<"$IMAGE_TAG" \
     || die "IMAGE_TAG must be the 40-char odoocker commit sha docker-odoo.yml pushed (got: $IMAGE_TAG). A moving tag such as latest cannot be pinned or rolled back."
 fi
 if [ -n "$EXPECT_DIGEST" ]; then
-  printf '%s' "$EXPECT_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$' || die "EXPECT_DIGEST must look like sha256:<64 hex>"
+  grep -Eq '^sha256:[0-9a-f]{64}$' <<<"$EXPECT_DIGEST" || die "EXPECT_DIGEST must look like sha256:<64 hex>"
 fi
 if [ "$MODE" = "apply" ]; then
   [ -n "$IMAGE_TAG" ] || die "IMAGE_TAG is required for --apply"
   [ -n "$EXPECT_DIGEST" ] || die "EXPECT_DIGEST is required for --apply (the digest the QA gate ran on)"
 fi
 for A in $REQUIRE_ADDONS; do
-  printf '%s' "$A" | grep -Eq '^[a-z][a-z0-9_]*$' || die "REQUIRE_ADDONS entry '$A' is not a bare module name"
+  grep -Eq '^[a-z][a-z0-9_]*$' <<<"$A" || die "REQUIRE_ADDONS entry '$A' is not a bare module name"
 done
-printf '%s' "$UPGRADE_MODULES" | grep -Eq '^[a-z][a-z0-9_]*(,[a-z][a-z0-9_]*)*$' || die "UPGRADE_MODULES must be 'all' or a comma list of module names"
-printf '%s' "$MAX_ERROR_LINES" | grep -Eq '^[0-9]+$' || die "MAX_ERROR_LINES must be a number"
-printf '%s' "$HEALTH_TIMEOUT" | grep -Eq '^[0-9]+$' || die "HEALTH_TIMEOUT must be a number of seconds"
-printf '%s' "$THIRD_PARTY_DIR" | grep -Eq '^/[A-Za-z0-9_./-]+$' || die "THIRD_PARTY_DIR must be an absolute path"
+grep -Eq '^[a-z][a-z0-9_]*(,[a-z][a-z0-9_]*)*$' <<<"$UPGRADE_MODULES" || die "UPGRADE_MODULES must be 'all' or a comma list of module names"
+grep -Eq '^[0-9]+$' <<<"$MAX_ERROR_LINES" || die "MAX_ERROR_LINES must be a number"
+grep -Eq '^[0-9]+$' <<<"$HEALTH_TIMEOUT" || die "HEALTH_TIMEOUT must be a number of seconds"
+grep -Eq '^/[A-Za-z0-9_./-]+$' <<<"$THIRD_PARTY_DIR" || die "THIRD_PARTY_DIR must be an absolute path"
 
 echo ">> target ${PROD_HOST}:${DEPLOY_DIR} -- mode ${MODE}, image ${IMAGE_REPO}:${IMAGE_TAG:-<not given>}"
 echo

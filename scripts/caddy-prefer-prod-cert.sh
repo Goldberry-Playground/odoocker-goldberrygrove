@@ -80,12 +80,12 @@ INITIAL_ISSUER=$(get_issuer)
 echo "→ initial issuer: $INITIAL_ISSUER"
 
 # ── decide if upgrade needed ───────────────────────────────────────────────
-if echo "$INITIAL_ISSUER" | grep -qE "STAGING|Pebble|Fake"; then
+if grep -qE "STAGING|Pebble|Fake" <<<"$INITIAL_ISSUER"; then
   echo "→ STAGING cert detected — attempting prod upgrade"
-elif echo "$INITIAL_ISSUER" | grep -qE "Let's Encrypt|ISRG"; then
+elif grep -qE "Let's Encrypt|ISRG" <<<"$INITIAL_ISSUER"; then
   echo "✓ already on LE PROD cert ($INITIAL_ISSUER) — no action"
   exit 0
-elif echo "$INITIAL_ISSUER" | grep -q "(unreachable)"; then
+elif grep -q "(unreachable)" <<<"$INITIAL_ISSUER"; then
   echo "ERROR: cannot reach Caddy on $DROPLET_IP:443 — droplet may be down" >&2
   exit 4
 else
@@ -109,7 +109,7 @@ echo "→ polling for new cert issuance (up to ${POLL_SECONDS}s)..."
 elapsed=0
 while [ "$elapsed" -lt "$POLL_SECONDS" ]; do
   NEW_ISSUER=$(get_issuer)
-  if echo "$NEW_ISSUER" | grep -qE "Let's Encrypt|ISRG" && ! echo "$NEW_ISSUER" | grep -qE "STAGING|Pebble|Fake"; then
+  if grep -qE "Let's Encrypt|ISRG" <<<"$NEW_ISSUER" && ! grep -qE "STAGING|Pebble|Fake" <<<"$NEW_ISSUER"; then
     echo "✓ UPGRADED to LE PROD: $NEW_ISSUER"
     exit 0
   fi
@@ -120,7 +120,7 @@ done
 
 # ── timeout: still on staging means prod LE still rate-limited ─────────────
 FINAL_ISSUER=$(get_issuer)
-if echo "$FINAL_ISSUER" | grep -qE "STAGING|Pebble|Fake"; then
+if grep -qE "STAGING|Pebble|Fake" <<<"$FINAL_ISSUER"; then
   echo "WARN: prod upgrade FAILED — Caddy fell back to staging again (LE prod likely still rate-limited)"
   echo "      Current issuer: $FINAL_ISSUER"
   echo "      Retry tomorrow OR check LE rate-limit status at https://crt.sh/?q=qa.gatheringatthegrove.com"

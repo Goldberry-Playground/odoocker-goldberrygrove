@@ -143,15 +143,15 @@ for repo in $REPOS; do
   out="$(env ARM_UNAPPROVED=1 REPO="$repo" bash "$ARM_SCRIPT" "${ARM_ARGS[@]+"${ARM_ARGS[@]}"}" 2>&1)" || rc=$?
   printf '%s\n' "$out" | sed 's/^/    /'
 
-  armed="$(printf '%s\n' "$out" | grep -c '^[0-9:]*Z armed #' || true)"
+  armed="$(grep -c '^[0-9:]*Z armed #' <<<"$out" || true)"
   ARMED_TOTAL=$((ARMED_TOTAL + armed))
 
   # Classify. "FATAL:" is the inner script's own word for "could not evaluate",
   # and an absent banner line means it died before it even started -- both hard.
-  if printf '%s\n' "$out" | grep -q 'FATAL:'; then
+  if grep -q 'FATAL:' <<<"$out"; then
     log "HARD failure on $repo (could not evaluate)"
     HARD_FAILED="$HARD_FAILED $repo"
-  elif ! printf '%s\n' "$out" | grep -q " repo=$repo "; then
+  elif ! grep -q " repo=$repo " <<<"$out"; then
     log "HARD failure on $repo (no evaluation banner; rc=$rc)"
     HARD_FAILED="$HARD_FAILED $repo"
   elif [ "$rc" -ne 0 ]; then

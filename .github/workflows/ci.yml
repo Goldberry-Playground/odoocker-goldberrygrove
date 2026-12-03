@@ -95,6 +95,11 @@ jobs:
         env:
           SHELLCHECK_OPTS: -e SC1091
         with:
+          # Pin the ShellCheck binary. The action's default `stable` floated
+          # to 0.12.0 on 2026-12-03 and turned every run red on the new SC2337
+          # (`cmd | grep -q` under pipefail can exit 141). GOL-4148/GOL-4154.
+          # Bump this on purpose: clear the new findings in the same PR.
+          version: v0.12.0
           scandir: ./scripts
           severity: warning
 

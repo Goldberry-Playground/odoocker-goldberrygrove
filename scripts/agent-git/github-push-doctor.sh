@@ -99,13 +99,13 @@ if [[ -n "$KEY" && -z "$FAILED" ]]; then
   body="$(curl -s -m 30 -w $'\n%{http_code}' -H "Authorization: Bearer $KEY" \
             "$BROKER/token?owner=$OWNER&repo=$REPO" 2>/dev/null)"
   code="${body##*$'\n'}"
-  if [[ "$code" == "200" ]] && printf '%s' "$body" | grep -q '"token"'; then
+  if [[ "$code" == "200" ]] && grep -q '"token"' <<<"$body"; then
     exp="$(printf '%s' "$body" | sed -nE 's/.*"expires_at":"([^"]*)".*/\1/p')"
     pass "GET /token?owner=&repo= -> 200, token minted${exp:+ (expires $exp)}"
   else
     fail "GET /token?owner=$OWNER&repo=$REPO -> HTTP $code"
     info "$(printf '%s' "${body%$'\n'*}" | redact | head -c 300)"
-    if printf '%s' "$body" | grep -q owner_not_allowed; then
+    if grep -q owner_not_allowed <<<"$body"; then
       info "owner_not_allowed WITH a correct owner= param IS a real allowlist gap -> escalate."
     fi
     FAILED="${FAILED:+$FAILED,}broker-mint"

@@ -93,7 +93,7 @@ validate() {
     echo ">> $_name: not provided -> .env line left untouched (passthrough still ensured)"
     return 0
   fi
-  if ! printf '%s' "$_val" | grep -Eq "$_re"; then
+  if ! grep -Eq "$_re" <<<"$_val"; then
     die "$_name (${#_val} chars) does not match $_re -- bare value only, no quotes, no whitespace, no /slack suffix"
   fi
   echo ">> $_name: provided (${#_val} chars), will be written"
@@ -108,7 +108,7 @@ if [ -n "$SKIP_MODULE" ]; then
   echo ">> SKIP_MODULE set: AUTO_UPGRADE_MODULES will not be touched"
 elif [ "$MODE" = "apply" ]; then
   [ -n "$TARGET_REF" ] || die "TARGET_REF is required for --apply (the grove-odoo-modules sha Leg B will promote to), or pass SKIP_MODULE=1 to land env only"
-  printf '%s' "$TARGET_REF" | grep -Eq '^[0-9a-f]{40}$' || die "TARGET_REF must be a 40-char lowercase sha"
+  grep -Eq '^[0-9a-f]{40}$' <<<"$TARGET_REF" || die "TARGET_REF must be a 40-char lowercase sha"
   command -v gh >/dev/null 2>&1 || die "gh CLI is needed to prove TARGET_REF carries ${MODULE}/__manifest__.py (or SKIP_MODULE=1)"
   if gh api "repos/${GOM_REPO}/contents/${MODULE}/__manifest__.py?ref=${TARGET_REF}" --jq .path >/dev/null 2>&1; then
     echo ">> ${MODULE}/__manifest__.py present at ${GOM_REPO}@${TARGET_REF:0:12}: module append is SAFE"

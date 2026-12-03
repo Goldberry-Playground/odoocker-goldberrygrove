@@ -46,7 +46,7 @@ fail() { printf "\033[1;31m[FAIL]\033[0m   %s\n" "$*" >&2; exit 1; }
 
 # ── 1. preflight ─────────────────────────────────────────────────────────────
 log "1/7  Preflight checks..."
-docker ps --format '{{.Names}}' | grep -q "^$ODOO_CONTAINER$" \
+grep -q "^$ODOO_CONTAINER$" < <(docker ps --format '{{.Names}}') \
   || fail "$ODOO_CONTAINER not running. Run 'make stack-up' first."
 curl -sS -m 5 -o /dev/null "http://localhost:$OO_PORT/healthz" \
   || fail "OpenObserve not responding at :$OO_PORT — run 'make monitoring-up'"
@@ -98,7 +98,7 @@ while [ "$(date +%s)" -lt $deadline ]; do
   elapsed=$(($(date +%s) - T_KILL))
   resp=$(curl -sS -u "$OPENOBSERVE_ROOT_EMAIL:$OPENOBSERVE_ROOT_PASSWORD" \
     "http://localhost:$OO_PORT/api/default/alerts/triggered" 2>/dev/null || echo '[]')
-  if echo "$resp" | grep -q "\"$ALERT_NAME\""; then
+  if grep -q "\"$ALERT_NAME\"" <<<"$resp"; then
     alert_fired=true
     break
   fi

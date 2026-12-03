@@ -42,7 +42,7 @@ if [ "$#" -lt 1 ]; then
 fi
 
 # Validate EXPECT_REF locally so a typo fails before we touch the droplet.
-if [ -n "${EXPECT_REF}" ] && ! printf '%s' "${EXPECT_REF}" | grep -Eq '^[0-9a-f]{40}$'; then
+if [ -n "${EXPECT_REF}" ] && ! grep -Eq '^[0-9a-f]{40}$' <<<"${EXPECT_REF}"; then
   echo "ERROR: EXPECT_REF must be a full 40-char lowercase hex commit SHA (got: ${EXPECT_REF})" >&2
   exit 2
 fi

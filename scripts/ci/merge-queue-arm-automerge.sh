@@ -394,7 +394,7 @@ while IFS=$'\t' read -r num node sha; do
   # expectedHeadOid: if the head moved since the query, the mutation fails
   # instead of arming a head nobody has reviewed.
   MUT="$(printf '{"query":"mutation{enablePullRequestAutoMerge(input:{pullRequestId:\\"%s\\",mergeMethod:SQUASH,expectedHeadOid:\\"%s\\"}){pullRequest{number}}}"}' "$node" "$sha")"
-  if OUT="$(gh_graphql "$MUT" 2>&1)" && ! printf '%s' "$OUT" | grep -q '"errors"'; then
+  if OUT="$(gh_graphql "$MUT" 2>&1)" && ! grep -q '"errors"' <<<"$OUT"; then
     log "armed #$num (head ${sha:0:9}) as $APP_LOGIN"
   else
     # Never fatal: one PR GitHub refuses to arm (clean status, stale head,
