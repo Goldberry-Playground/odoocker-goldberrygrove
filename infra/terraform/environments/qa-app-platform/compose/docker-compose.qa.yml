@@ -124,7 +124,13 @@ services:
       # since 2026-11-05). Its OCA dependencies come from the image
       # (odoo/third-party-addons.txt, #986). QA installing it at train-up is
       # the rehearsal for the prod install at promote.
-      AUTO_UPGRADE_MODULES: grove_headless,im_livechat,website_livechat,crm,grove_support,grove_calendar,grove_schedule_f
+      #
+      # GOL-4088: grove_ops appended (farm ops Phase 2 people layer,
+      # grove-odoo-modules#446). Its OCA deps (hr_timesheet_sheet, project_*,
+      # account_budget_oca) ship in the image since odoocker#1043. Same rule as
+      # grove_calendar: merge this only once grove_ops/__manifest__.py is on
+      # grove-odoo-modules main, or a QA bring-up's --init crash-loops odoo.
+      AUTO_UPGRADE_MODULES: grove_headless,im_livechat,website_livechat,crm,grove_support,grove_calendar,grove_schedule_f,grove_ops
       # Stripe TEST-mode sandbox checkout (GOL-688). grove_headless reads these
       # from os.environ (LOWERCASE names, controllers/main.py). The odoo process
       # env comes ONLY from this compose environment block -- the /.env mount
