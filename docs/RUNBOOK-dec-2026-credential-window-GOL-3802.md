@@ -5,8 +5,18 @@ rotations are batched into **one December 2026 window** instead of being minted 
 per ticket. This is the single checklist for that window.
 **Owner of the window:** Josh (every mint/revoke needs a console login an agent does not have).
 **Prep + verification:** DevOps - Terra. **Tracker:** GOL-3802 — closing it `done` wakes
-GOL-2760 → GOL-2755 (R2 probe → state-locking decision); GOL-2306, GOL-2956 and GOL-3503
-are the other tickets waiting on it.
+GOL-2760 → GOL-2755 (R2 probe → state-locking decision); GOL-2306, GOL-2330, GOL-2956 and
+GOL-3503 are the other tickets waiting on it.
+
+**When (Josh, 2026-12-03):** **Fri 2026-12-18 → Wed 2026-12-23**, *after* the Train #7
+teardown. QA is down and no promote is in flight in that gap, so a token that turns out
+wrong cannot block a release train. **Nothing is rotated before 12-18.** If Train #7's
+teardown slips past 12-18, the window slides with it; it never overlaps a train. The
+2026-12-03 audit session runs a read-only `cred-window-verify.sh all` pre-check so the
+alive / dead / shared state below is current going in; re-run it on the morning of the
+window anyway.
+
+**Pre-check 2026-12-03** (`all`, run from Josh's Mac; output in the audit package `audit-2026-12-03/cred-precheck-2026-12-03.txt`): everything below is unchanged **except** `Grove Infra/account_cloudflare_api_token`, which is alive again until 2026-12-08 (item 3). The Paperclip check returned no status because `PAPERCLIP_COMPANY_ID` was unset; the script now has a default for it.
 
 Everything in **Measured** below was read on 2026-11-06 from the agent plane with the
 read-only 1Password service account; only status codes / fingerprints / prefixes were
@@ -163,7 +173,7 @@ if a consumer fails and you cannot widen the new token in the moment.
 | `Grove Prod/Cloudflare API Token/credential` | **alive**, user-owned (`cfut_z…`), no expiry | 4 | `production/.env.op`, `cloudflare-policy/.env.op`, CI `prod-plan-guard.yml` / `terraform-drift.yml` / `promote-storefronts.yml` (`CLOUDFLARE_API_TOKEN`) |
 | `Grove Infra/cf_zone_api_key` | **alive**, user-owned (`cfut_6…`), no expiry | **4** (QA only needs `gatheringatthegrove.com`) | `qa-app-platform/.env.op` (and the droplet's Caddy DNS-01 via `var.cloudflare_api_token`) |
 | `Grove Prod/odoocker/CLOUDFLARE_API_TOKEN` | **alive — SAME VALUE as `cf_zone_api_key`** | 4 | **none on `main`** (GOL-1770 repointed CI off it) |
-| `Grove Infra/account_cloudflare_api_token` | **dead** (`cfat_P…`, "Invalid API Token" on both verify endpoints, 0 zones; expired 2026-08-19) | 0 | none on `main` (`cloudflare-policy` repointed by #790) |
+| `Grove Infra/account_cloudflare_api_token` | **re-measured 2026-12-03: ALIVE again, expires 2026-12-08T04:59Z** (was dead 2026-08-19 → 2026-11-06) | 4 | **grove-sites `infra/terraform/cloudflare/.env.op`** — the original GOL-264 edge root. It manages the same per-zone "Grove edge policy" rulesets that odoocker `cloudflare-policy` owns today on the prod token, and no grove-sites workflow runs it. Nothing in odoocker reads it. See *12-08 expiry* below. |
 | `Grove Infra/cloudflare_analytics_read_token` | **alive**, account-owned (`cfat_w…`) | 4 | none in odoocker / grove-sites / AgenticOS code search — Josh to confirm (obs? a dashboard?) |
 | R2 `r2_access_key_id` / `r2_secret_access_key` | **absent** | — | `docs/RUNBOOK-r2-state-lock-probe-GOL-2760.md` Step 1–3 (GOL-2760 → GOL-2755) |
 
@@ -175,8 +185,19 @@ if a consumer fails and you cannot widen the new token in the moment.
 | 3b | `grove-qa-dns-2026-12` → `Grove Infra/cf_zone_api_key` (**overwrite**) | Zone scope, **`gatheringatthegrove.com` only**: Zone · Read; DNS · Edit | QA `qa.gatheringatthegrove.com` records + Caddy DNS-01. Today's token sees all four zones — down-scope. |
 | 3c | **R2** — exactly `RUNBOOK-r2-state-lock-probe-GOL-2760.md` **Step 0**: bucket `grove-tf-state-probe`; R2 API token *Object Read & Write* scoped to that bucket only; S3 key pair → **new** fields `Grove Infra/r2_access_key_id` + `r2_secret_access_key`; post the account-id on GOL-2760 | the probe needs nothing more; an account-wide `Workers R2 Storage: Edit` token is explicitly *not* wanted. |
 | — | `Grove Prod/odoocker/CLOUDFLARE_API_TOKEN` | **delete the field** (duplicate of 3b's old value, no consumer) | one value per field |
-| — | `Grove Infra/account_cloudflare_api_token` | **delete the field** (dead since 2026-08-19) | and revoke it in the CF dashboard if it still lists |
+| — | `Grove Infra/account_cloudflare_api_token` | **delete the field** (lapses 2026-12-08; do NOT extend) | and revoke it in the CF dashboard if it still lists |
 | — | `Grove Infra/cloudflare_analytics_read_token` | keep **if** Josh names a consumer; otherwise revoke + delete | |
+
+**12-08 expiry (pre-check 2026-12-03): let it lapse.** `account_cloudflare_api_token` expires
+2026-12-08T04:59Z, ten days before the window. Its only reader is the grove-sites
+`infra/terraform/cloudflare` root, which owns the same four zone entrypoint rulesets
+(`http_request_firewall_custom`, cache rules) as odoocker `cloudflare-policy`. That makes two
+Terraform owners for one resource. **Do not extend the token, and do not repoint that root at
+`Grove Prod/Cloudflare API Token`**, because either one lets the duplicate root `apply`
+over `cloudflare-policy`. After 12-08 the only thing that stops working is
+`terraform plan` in a root nobody runs. Retiring that root (README pointer to
+`cloudflare-policy`, `.env.op` removed, its state in `grove-tf-state` left untouched, no
+`destroy`) is a grove-sites follow-up and is not part of this window.
 
 **Consumers to reconfigure** — none by code (same labels).
 
@@ -211,7 +232,7 @@ ruling.
 If `paperclip_bridge_key` is the same value, rotate it with the same key; if nothing consumes
 it, delete the field.
 
-**Verify:** `PAPERCLIP_COMPANY_ID=<id> bash scripts/cred-window-verify.sh paperclip` → `200`
+**Verify:** `bash scripts/cred-window-verify.sh paperclip` → `200` (company id defaults to Goldberry Grove's; it tries the in-cluster URL first and falls back to the public one off-cluster, e.g. on Josh's Mac)
 with the new value; from any shell, the **old** value against the same URL must answer `401`.
 Agent heartbeats keep working (they use per-run JWTs, not the board key).
 
