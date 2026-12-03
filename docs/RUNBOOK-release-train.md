@@ -12,8 +12,8 @@ days late and five days of QA spend; it is the concrete reason
 wrong.)
 
 The train exists to cut idle QA compute ~70%: the Level 3 QA env
-(`infra/terraform/environments/qa-app-platform` — 4 App Platform apps + 2
-droplets + 2 volume attachments) only runs during the ~3-day window, and is
+(`infra/terraform/environments/qa-app-platform` — 4 App Platform apps + the
+Odoo droplet + 2 volume attachments + the QA Valkey cache) only runs during the ~3-day window, and is
 torn down between trains. Durable state (Managed PG data, LE cert volume, DNS
 zone, reserved IP) survives every teardown, so a rebuild is unattended.
 
@@ -32,7 +32,7 @@ separately — see "The Wednesday promote leg" below.
 | Leg | When | Command | What it does |
 |-----|------|---------|--------------|
 | **train-up** | Mon | `make train-up` | `= make qa-l3-up`. Idempotent `terraform apply` of the QA env. Droplets re-bootstrap from cloud-init; Odoo reconnects to the surviving Managed PG. **Safe to re-run.** Gated on `train-preflight`, the TF state-lock guard (`scripts/tf-state-lock-check.sh`) and the publish-webhook secret guard — see below. |
-| **train-teardown** | Thu | `make train-teardown` | `= make qa-l3-teardown` → `scripts/qa-l3-teardown.sh compute`. Destroys the 4 apps + the Odoo droplet + 2 volume attachments (the spend) — GOL-2327 resolved as **Option A: destroy**, not park and not scale-to-zero, so anything live-only on an app (an un-vaulted env secret) is gone. Typed-confirm gated. **Data/DNS/certs survive.** There is no obs exemption any more — `grove-qa-l3-obs` was retired 2026-09-29 under ADR-010, see below. |
+| **train-teardown** | Thu | `make train-teardown` | `= make qa-l3-teardown` → `scripts/qa-l3-teardown.sh compute`. Destroys the 4 apps + the Odoo droplet + 2 volume attachments + the QA Valkey cache `grove-qa-l3-valkey` and its firewall (the spend) — GOL-2327 resolved as **Option A: destroy**, not park and not scale-to-zero, so anything live-only on an app (an un-vaulted env secret) is gone. Typed-confirm gated, and the prompt needs a real interactive terminal (see below). **Data/DNS/certs survive.** There is no obs exemption any more — `grove-qa-l3-obs` was retired 2026-09-29 under ADR-010, see below. |
 
 The **promote** leg (Wed) is not a `make` target: it is the odoocker modules-pin
 bump (`scripts/prod-modules-promote.sh`, see
@@ -70,14 +70,20 @@ TF_VAR_tenant_image_tag=<same grove-sites sha> \
 - `custom_modules_ref` accepts only `main` or a full 40-char SHA (TF validation).
 - The image tags are the bare commit SHA that grove-sites `docker.yml` pushed
   to GHCR, the same form prod pins.
+- **Also pass `TF_VAR_odoo_image_tag`.** QA's `odoo_image_tag` still defaults
+  to `latest`, while prod has been pinned since Train #6
+  (`production/variables.tf`, `07a3bbe0...`). Pass prod's pinned tag, or the
+  new tag when the train moves the image ("Odoo image step" below), so the
+  gate runs on the image prod will run.
 - **Pass the same three vars on every `make qa-l3-plan` / `make train-up`
   re-run in the window.** A re-run without them plans QA back to `main` /
   `latest` (unless your local `terraform.tfvars` sets them).
 - A fix found in the window rides a `train<N>/...` branch cut from the freeze
   SHA; re-pin QA to that branch's head SHA the same way, and promote that SHA.
-- After train-up, seed the E2E fixture: `make qa-l3-seed-e2e` is a **dry run
-  by default** (the seed script treats anything but `DRY_RUN=0` as dry);
-  `make qa-l3-seed-e2e DRY_RUN=0` is the live run.
+- After train-up, seed the E2E fixture: `make qa-l3-seed-e2e` is the **live
+  run** (since #1030 the Makefile maps anything but `DRY_RUN=1` to live);
+  `make qa-l3-seed-e2e DRY_RUN=1` is the read-only plan. The seed script run
+  directly is still dry unless `DRY_RUN=0`.
 
 Preview before either (read-only, no spend, no lock-and-leave):
 
@@ -88,6 +94,15 @@ make qa-l3-plan          # dry-run for train-up  (terraform plan)
 Teardown's dry-run is its **typed-confirm gate**: `scripts/qa-l3-teardown.sh
 compute` prints the exact resource list and refuses to proceed until you type
 `destroy-qa-l3-compute`. Any other input aborts before touching infra.
+**Run it in a real interactive terminal.** The prompt is a plain `read` on
+stdin, so a non-interactive shell (an agent tool call, a pipe, CI) hands it
+end-of-file and the script aborts before the destroy (Train #6 teardown).
+
+After the destroy the script reads back the surviving PG allowlist. On
+doctl 2.x a script copy older than #1059 prints a false `EXPOSURE` there,
+because `doctl databases firewalls list` rejects `--format` / `--no-header`.
+The check by hand is `doctl databases firewalls list <pg-id> -o json`, which
+must list the `ip_addr` rules.
 
 ### If train-up aborts on the publish-webhook secret guard (GOL-2518)
 
@@ -176,8 +191,8 @@ back for the next train.
 | 2c | **Ship-time settlement on real Stripe TEST.** The gate pays a $10 deposit but never ships the order, so the off-session balance charge (GOL-2053) is otherwise only unit-tested with Stripe mocked. This ships the newest deposit order the gate created (simulated label, no real one bought) and asserts the balance was captured. Dry run first; it refuses any non-test Stripe key. | `scripts/qa-settlement-check.sh` then `APPLY=1 scripts/qa-settlement-check.sh` |
 | 3 | **Leg B pre-flight** (writes nothing; reports the recorded version and whether the tax migration is due). | `TARGET_REF=<modules-sha> scripts/prod-modules-promote.sh` |
 | 4 | **Leg B promote.** Rewrites `CUSTOM_MODULES_REF` in the droplet's `/etc/grove/.env`, waits for git-sync, runs the migrations, then **proves** the WV tax bound for every company. | `TARGET_REF=<modules-sha> CONFIRM=PROMOTE scripts/prod-modules-promote.sh` |
-| 5 | **Reconcile the committed pin** onto what is now live, or the next droplet rebuild rolls prod back. Drift-only; never touches prod. Merge the PR it opens. | `gh workflow run reconcile-modules-pin.yml -f modules_sha=<modules-sha>` |
-| 5b | **Tag the prod pin when it is not on `main`.** If the promoted modules SHA is the head of a `train<N>/...` or hotfix branch (Train #5: `32321e4d`, not an ancestor of `main`), tag it so the rollback target survives branch deletion. Precedent: `prod-pin-2026-10-05-v19.0.1.55.5`, `prod-pin-2026-11-18-v19.0.1.106.2`. | `git tag prod-pin-<date>-v<grove_headless version> <modules-sha> && git push origin <tag>` (in grove-odoo-modules) |
+| 5 | **Reconcile the committed pin** onto what is now live, or the next droplet rebuild rolls prod back. Drift-only; never touches prod. Merge the PR it opens. The PR is opened by the workflow bot (`GITHUB_TOKEN`), so its required checks can sit held at `action_required`; an approving review does not release them. Approve each held run (`gh api -X POST repos/Goldberry-Playground/odoocker-goldberrygrove/actions/runs/<id>/approve`), then approve and enqueue. The same applies to the Leg A reconcile PR in step 6. | `gh workflow run reconcile-modules-pin.yml -f modules_sha=<modules-sha>` |
+| 5b | **Tag the prod pin when it is not on `main`.** If the promoted modules SHA is the head of a `train<N>/...` or hotfix branch (Train #5: `32321e4d`, not an ancestor of `main`), tag it so the rollback target survives branch deletion. Precedent: `prod-pin-2026-10-05-v19.0.1.55.5`, `prod-pin-2026-11-18-v19.0.1.106.2`. Nothing automated creates this tag. Train #6 has none: its pin `5948f959` was the head of `main`, so this step did not apply. | `git tag prod-pin-<date>-v<grove_headless version> <modules-sha> && git push origin <tag>` (in grove-odoo-modules) |
 | 6 | **Leg A storefronts.** Then approve the `production` Environment gate, and merge the reconcile PR it opens. | `gh workflow run promote-storefronts.yml -f target_sha=<sites-sha> -f confirm=PROMOTE` |
 | 7 | **Named flag step — only if this train carries a per-tenant env flag.** See "Flag flips are conditional" below. Skipping it is a valid outcome. | see `RUNBOOK-module-upgrade.md` |
 
@@ -254,6 +269,22 @@ passed** during the Mon–Wed window.
 Note the flip is a *value* change on a key the committed compose already renders,
 so it never needs a compose edit — and a container's env is fixed at create time,
 so it needs `up -d --force-recreate --no-deps odoo`, never a plain restart.
+
+**State after Train #6:** `GROVE_STRIPE_TAX_NURSERY=1` on prod since
+2026-12-03 00:41Z (process env read); `GOLDBERRY` and `GGG` are off. The TF
+default `grove_stripe_tax_tenants = ["nursery"]` (#1055) keeps a rebuild from
+turning it off, so a rollback is the script with `=0` **and** dropping the slug
+from that default.
+
+**A flip cannot be proven on prod with a test order.** Prod runs live Stripe
+keys, so test cards are declined, and a deposit order skips Stripe Tax by
+design (`automatic_tax = tax_enabled and not is_deposit`); from Oct 16 to
+Apr 30 every shipped nursery order is a deposit. The proof is the first balance
+settlement after the flip: `grove_stripe_tax_amount` written on the order and
+no `Stripe Tax FALLBACK` alert in Discord. That alert is the tell that the
+ship-time calculation failed and the balance settled on Odoo's tax. As of
+2026-12-03 the nursery flip is unproven on a real charge (Josh ruled: wait for
+the first spring settlement).
 
 ### Rollback
 
@@ -413,6 +444,14 @@ TARGET_REF=<same sha> CONFIRM=PROMOTE scripts/prod-modules-promote.sh
 
 ### Rider: `grove_schedule_f` auto-install (farm books)
 
+> **Done at Train #6 (2026-12-02).** `grove_schedule_f` 19.0.1.0.0 is installed
+> on prod, the live `ADDONS_PATH` carries `third-party-addons`, and the live
+> compose `AUTO_UPGRADE_MODULES` is
+> `grove_headless,grove_support,grove_calendar,grove_schedule_f`. Do not run
+> this rider again for `grove_schedule_f`. The text below is kept as the
+> pattern for the next module that needs image addons (`MODULE=` /
+> `REQUIRE_ADDONS=` on the same script).
+
 `grove_schedule_f` (grove-odoo-modules#390) is in both `AUTO_UPGRADE_MODULES`
 lists in this repo. **It was not installed on prod at the Train #5 promote
 (2026-11-18)**, and the committed config does not put its dependencies where
@@ -473,6 +512,14 @@ that is a separate, data-destroying Odoo action.
 
 ## Odoo image step (Train #6, GOL-3939)
 
+> **Done at Train #6 (2026-12-02).** Prod runs
+> `ghcr.io/goldberry-playground/grove-odoo:07a3bbe0268dd46a5c33d21b98ba6179d9300f0f`
+> (Odoo 19.0-20261102), and `odoo_image_tag` in `production/variables.tf` is
+> pinned to it (#1054), no longer `latest`. The "Measured 2026-11-19" figures
+> below are the state before that run. **A train that does not move the Odoo
+> image skips this whole section**; run the script only with a new `IMAGE_TAG`
+> and the digest QA was gated on.
+
 Module promotes (Leg B) never change the Odoo **image**. Terraform ignores
 `user_data` on the prod droplet, so `var.odoo_image_tag` and the cloud-init
 `ADDONS_PATH` line only reach a rebuilt box; the running one keeps whatever
@@ -523,9 +570,15 @@ window) and say so on the train issue.
 
 After a clean prod run, set `odoo_image_tag` in
 `infra/terraform/environments/production` to the same sha in a reviewed PR, so
-the next rebuild does not go back to `latest`.
+the next rebuild does not go back to the previous pin (Train #6: #1054).
 
-## Gate: live ZIP shipping quotes (Train #6, GOL-3927 / GOL-3930)
+## Gate: live ZIP shipping quotes (planned for Train #6, carried to Train #7; GOL-3927 / GOL-3930)
+
+> **Not run at Train #6.** The client and the
+> `grove_headless.zip_live_quotes_enabled` flag (grove-odoo-modules#437) are
+> not in the Train #6 prod pin `5948f959`; they are a Train #7 carry-in
+> (manifest GOL-4097). The wiring half below (#1039) is merged and takes effect
+> at the next QA train-up or prod rebuild.
 
 Checkout can price each box from Pirate Ship's keyless `RatesQuery` behind
 `grove_headless.zip_live_quotes_enabled` (default **off**; spec

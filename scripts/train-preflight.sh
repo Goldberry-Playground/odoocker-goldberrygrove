@@ -28,13 +28,15 @@
 #       S3-native `use_lockfile` rests entirely on the backend rejecting
 #       PUT <key>.tflock with `If-None-Match: *` once the object exists, and DO
 #       Spaces answers 200 instead of 412. There is therefore ZERO mutual
-#       exclusion in all nine environments, production included. This check
-#       delegates to scripts/tf-state-lock-check.sh; while that is unmerged the
-#       check reports UNVERIFIED and requires a deliberate ack to proceed.
+#       exclusion in all nine environments, production included. The control
+#       that exists is the advisory held-lock `guard` in
+#       scripts/tf-state-lock-check.sh (#790, merged). This check asserts the
+#       guard is wired into qa-l3-up and qa-l3-teardown; it only needs the ack
+#       below when that wiring is missing.
 #
 # Usage:   bash scripts/train-preflight.sh
-# Escapes: TRAIN_PREFLIGHT_ACK_LOCK=1  proceed with state locking UNVERIFIED
-#                                      (the standing Train #2 posture -- the
+# Escapes: TRAIN_PREFLIGHT_ACK_LOCK=1  proceed when the held-lock guard is NOT
+#                                      wired (the Train #2 posture -- the
 #                                      human running train-up IS the lock)
 #          TRAIN_PREFLIGHT_WARN_ONLY=1 report but never fail (read-only callers)
 #          OP_DO_TOKEN_REF=op://...     override the vault ref for the DO token

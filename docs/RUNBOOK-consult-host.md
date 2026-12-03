@@ -4,8 +4,9 @@
 `docs/superpowers/specs/2026-10-22-consult-dashboard-design.md` §D/§E, amended
 by AgriforestryOS
 `docs/superpowers/specs/2026-11-01-consult-platform-restructure-design.md` §C
-(GOL-3722 / GOL-3723) · **App:** AgriforestryOS `apps/consult` · **Train:** #6
-(freeze Fri 2026-11-27, promote Wed 12-02).
+(GOL-3722 / GOL-3723) · **App:** AgriforestryOS `apps/consult` · **Train:** planned for #6
+(freeze Fri 2026-11-27, promote Wed 12-02); the first enable did not happen on
+that train, see "First enable".
 
 > **The app moved (2026-11-19).** `apps/consult` lives in **AgriforestryOS**,
 > not grove-sites. Its image keeps the name
@@ -79,7 +80,10 @@ app and its CNAME are `count`-gated off. The README object is not gated (the
 prefix is harmless to settle early; `prod-plan-guard` will show that one
 `+1` on this PR).
 
-## First enable (Train #6)
+## First enable (planned for Train #6; not done as of 2026-12-03)
+
+`consult_enabled` is still `false` on `main` and there is no `grove-consult-prod`
+app on DigitalOcean. The steps below are unchanged.
 
 Prerequisites, in order:
 
