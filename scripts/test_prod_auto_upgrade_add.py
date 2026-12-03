@@ -19,6 +19,9 @@ What these pin:
                            second run is a no-op.
   apply-needs-target-ref   --apply without TARGET_REF exits 3 before any ssh.
   gate1-refuses-bad-ref    manifest absent at TARGET_REF exits 3.
+  image-*                  MODULE_SOURCE=image (GOL-4179): no TARGET_REF, no
+                           gh call, and gate 2 also requires MODULE's own dir
+                           in the container.
 
 Run:  python3 scripts/test_prod_auto_upgrade_add.py
 """
@@ -198,6 +201,35 @@ class Tests(unittest.TestCase):
         r = box.run("--apply", TARGET_REF=SHA, STUB_GH_OK="0")
         self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
         self.assertIn("is NOT at", r.stderr)
+        self.assertEqual(box.compose_text(), COMPOSE)
+
+    def test_image_source_applies_without_target_ref(self):
+        # GOL-4179: OCA addons from the image have no gom manifest; gate 1 is
+        # skipped (gh stubbed to FAIL proves it is not called) and gate 2
+        # checks the module dir itself.
+        mod = "account_asset_management"
+        box = Box(self.tmp, present=ADDONS + (mod,))
+        r = box.run("--apply", MODULE=mod, MODULE_SOURCE="image", STUB_GH_OK="0")
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 0, out)
+        self.assertIn("gate 1 skipped", out)
+        self.assertIn(f"gate 2 OK: {mod} at {box.third}/{mod}", out)
+        self.assertIn(f"grove_calendar,{mod}\n", box.compose_text())
+
+    def test_image_source_refuses_when_module_not_in_image(self):
+        mod = "account_statement_import_online_stripe"
+        box = Box(self.tmp)
+        r = box.run("--apply", MODULE=mod, MODULE_SOURCE="image", REQUIRE_ADDONS="")
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 2, out)
+        self.assertIn(f"REFUSED. The running image lacks: {mod}", out)
+        self.assertEqual(box.compose_text(), COMPOSE)
+        self.assertEqual(box.backups(), [])
+
+    def test_bad_module_source_exits_3(self):
+        box = Box(self.tmp)
+        r = box.run("--apply", MODULE_SOURCE="pypi")
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
         self.assertEqual(box.compose_text(), COMPOSE)
 
     def test_default_host_is_the_ssh_alias(self):

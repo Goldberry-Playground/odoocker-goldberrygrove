@@ -41,6 +41,18 @@
 # Other modules: MODULE=<name> REQUIRE_ADDONS="<addon> <addon>" (empty string
 # when the module needs nothing from the image).
 #
+# Image addons (GOL-4179): MODULE_SOURCE=image for a module that ships in the
+# IMAGE (odoo/third-party-addons.txt), not grove-odoo-modules. Gate 1 is
+# skipped (no TARGET_REF needed) and gate 2 also proves MODULE's own dir is in
+# the running container. Train #7 books modules, before Leg B:
+#
+#   for M in account_statement_import_online account_statement_import_online_stripe; do
+#     MODULE=$M MODULE_SOURCE=image REQUIRE_ADDONS="" NO_RECREATE=1 \
+#       scripts/prod-auto-upgrade-add.sh --apply
+#   done
+#   MODULE=account_asset_management MODULE_SOURCE=image \
+#     REQUIRE_ADDONS="report_xlsx_helper" scripts/prod-auto-upgrade-add.sh --apply
+#
 # Rollback: the script backs up the compose with a UTC stamp and prints the cp.
 #
 # Exit codes: 0 in the list (already, or applied and verified); 2 check mode,
@@ -57,6 +69,7 @@ PROD_HOST="${PROD_HOST:-grove-prod-odoo}"   # ~/.ssh/config alias; the proxied h
 DEPLOY_DIR="${DEPLOY_DIR:-/etc/grove}"
 TARGET_REF="${TARGET_REF:-}"
 MODULE="${MODULE:-grove_schedule_f}"
+MODULE_SOURCE="${MODULE_SOURCE:-gom}"
 REQUIRE_ADDONS="${REQUIRE_ADDONS-account_reconcile_oca account_statement_import_sheet_file}"
 NO_RECREATE="${NO_RECREATE:-}"
 GOM_REPO="Goldberry-Playground/grove-odoo-modules"
@@ -65,19 +78,27 @@ MODE="check"
 case "${1:-}" in
   ""|--check) MODE="check" ;;
   --apply)    MODE="apply" ;;
-  -h|--help)  sed -n '2,48p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help)  sed -n '2,65p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) echo "unknown argument: $1 (use --check, --apply or --help)" >&2; exit 3 ;;
 esac
 
 die() { echo "ERROR: $*" >&2; exit 3; }
 
 grep -Eq '^[a-z][a-z0-9_]*$' <<<"$MODULE" || die "MODULE must be a bare module name"
+case "$MODULE_SOURCE" in
+  gom) ;;
+  image) REQUIRE_ADDONS="$MODULE${REQUIRE_ADDONS:+ $REQUIRE_ADDONS}" ;;
+  *) die "MODULE_SOURCE must be gom or image" ;;
+esac
 for A in $REQUIRE_ADDONS; do
   grep -Eq '^[a-z][a-z0-9_]*$' <<<"$A" || die "REQUIRE_ADDONS entry '$A' is not a bare module name"
 done
 
 # --- gate 1: the module is in the tree Leg B will promote to -------------------
-if [ "$MODE" = "apply" ]; then
+# (image addons are not in that tree; gate 2 proves them in the container)
+if [ "$MODE" = "apply" ] && [ "$MODULE_SOURCE" = image ]; then
+  echo ">> gate 1 skipped: ${MODULE} is an image addon (MODULE_SOURCE=image)"
+elif [ "$MODE" = "apply" ]; then
   [ -n "$TARGET_REF" ] || die "TARGET_REF is required for --apply (the grove-odoo-modules sha Leg B will promote to)"
   grep -Eq '^[0-9a-f]{40}$' <<<"$TARGET_REF" || die "TARGET_REF must be a 40-char lowercase sha"
   command -v gh >/dev/null 2>&1 || die "gh CLI is needed to prove TARGET_REF carries ${MODULE}/__manifest__.py"
@@ -152,7 +173,7 @@ main() {
   fi
 
   if [ "$MODE" != apply ]; then
-    echo; echo "RESULT: gates pass, append PENDING (re-run with TARGET_REF=... --apply)"; exit 2
+    echo; echo "RESULT: gates pass, append PENDING (re-run with --apply; TARGET_REF=... unless MODULE_SOURCE=image)"; exit 2
   fi
 
   cp -p docker-compose.yml "docker-compose.yml.bak.$STAMP"
@@ -189,7 +210,7 @@ PY
   echo "  cp -p $DEPLOY_DIR/docker-compose.yml.bak.$STAMP $DEPLOY_DIR/docker-compose.yml \\"
   echo "    && docker compose --env-file $DEPLOY_DIR/.env up -d --force-recreate --no-deps odoo"
   if [ -n "$NO_RECREATE" ]; then
-    echo "RESULT: file edited, odoo NOT recreated (NO_RECREATE). The list reaches odoo only on its next recreate; run prod-discord-events-apply.sh --apply now, before Leg B."
+    echo "RESULT: file edited, odoo NOT recreated (NO_RECREATE). The list reaches odoo only on its next recreate; run the next --apply without NO_RECREATE (or prod-discord-events-apply.sh --apply) now, before Leg B."
     exit 0
   fi
   echo ">> recreating odoo (same modules revision => entrypoint skips the upgrade)"
