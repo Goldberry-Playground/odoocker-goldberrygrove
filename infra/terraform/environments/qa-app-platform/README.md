@@ -57,15 +57,16 @@ During the Phase 3 parallel-cutover validation window, expect ~$83/mo total (mon
 
 ## Release-train teardown: App Platform apps (park/scale leg — GOL-2327)
 
-The [Grove Release Train](../../../../docs/RELEASE.md) (epic GOL-2324, CEO-ratified
+The [Grove Release Train](../../../../docs/RUNBOOK-release-train.md) (epic GOL-2324, CEO-ratified
 2026-09-20) runs QA compute **only inside biweekly train windows**: Mon `qa-l3-up`
 → Wed promote → **Thu `qa-l3-teardown.sh compute`**. The 4 App Platform apps are
 part of that teardown, not exempt from it.
 
 **Decision: Option A — destroy the apps each train** (`-target=digitalocean_app.hub
 -target=digitalocean_app.tenant`). Already wired in `scripts/qa-l3-teardown.sh`
-compute mode; the apps only "run 24/7" today because teardown has never been run
-(Train #1's teardown Thu 2026-09-25 is the first ever). `make qa-l3-up` rebuilds
+compute mode and run on every train since Train #1 (first teardown 2026-09-29;
+Train #6's ran 2026-12-03). The same teardown also destroys the QA Valkey cache
+`grove-qa-l3-valkey` and its firewall (GOL-3907). `make qa-l3-up` rebuilds
 them from the pinned GHCR image.
 
 | | Option A — **destroy** (chosen) | Option B — park/scale (rejected) |
@@ -96,9 +97,8 @@ Let's Encrypt's 50-certs-per-registered-domain/week. Unlike the droplet's Caddy
 multi-hostname exposure (ADR-005), Option A does **not** stress the LE budget.
 
 **Verification status:** the destroy leg is coded and covered. End-to-end
-(teardown → re-up → all 4 apps healthy) is verified at the **first re-up, Oct 6
-week train** per the epic — the Thu 2026-09-25 teardown is destroy-only; there is
-no re-up until the next Monday window.
+(teardown → re-up → all 4 apps healthy) has run on every train since the first
+re-up at Train #2 (Mon 2026-10-05).
 
 ## Applying
 
@@ -131,8 +131,8 @@ E2E-test-ready **from code alone, with no manual reseed**:
 
 ```bash
 # From the repo root, after `make qa-l3-up` has the Odoo droplet serving.
-make qa-l3-seed-e2e             # read-only plan (the default: anything but DRY_RUN=0 is a dry run)
-make qa-l3-seed-e2e DRY_RUN=0   # converge the fixture (idempotent no-op if present)
+make qa-l3-seed-e2e DRY_RUN=1   # read-only plan
+make qa-l3-seed-e2e             # LIVE: converge the fixture (idempotent no-op if present; the Makefile maps anything but DRY_RUN=1 to live since #1030)
 ```
 
 - The seed script lives in `grove-odoo-modules` (GOL-1148); `qa-l3-seed-e2e`

@@ -5,7 +5,7 @@
 
 # ── Release ──────────────────────────────────────────────────────────────────
 
-## release-prepare version=vX.Y.Z  — Create a local annotated tag ready to push
+## release-prepare version=vX.Y.Z  — Create a local annotated tag ready to push (legacy: release.yml was removed in #572, a pushed tag deploys nothing)
 .PHONY: release-prepare
 release-prepare:
 	@if [ -z "$(version)" ]; then \
@@ -198,7 +198,7 @@ qa-l3-up: qa-l3-backend
 qa-check-publish-secrets:
 	@bash scripts/check-publish-webhook-secrets-wired.sh
 
-## qa-l3-teardown: destroy compute only (apps + droplets); PG data/DNS/certs survive
+## qa-l3-teardown: destroy compute only (apps + Odoo droplet + QA Valkey cache); PG data/DNS/certs survive
 .PHONY: qa-l3-teardown
 qa-l3-teardown:
 	bash scripts/qa-l3-teardown.sh compute

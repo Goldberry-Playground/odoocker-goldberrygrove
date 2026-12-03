@@ -141,7 +141,10 @@ List every grove-sites PR that is bundled into this train's storefront images.
       — bumps `hub_image_tag` / `tenant_image_tag` (and/or `custom_modules_ref`)
       to the SHAs above. Reviewed + merged.
 - [ ] **Reconcile PR(s)** (keep the three pins — modules, hub, tenant — in
-      lockstep with prod-live): `<fill: #NNN>`
+      lockstep with prod-live): `<fill: #NNN>`. They are opened by the workflow
+      bot, so their required checks can sit held at `action_required`; a review
+      does not release them. Approve each held run
+      (`gh api -X POST repos/<repo>/actions/runs/<id>/approve`).
 - [ ] **Josh `production` environment approval** granted (GitHub Environments
       gate / SHA-bound). Approver: @<fill>, at `<fill: time/link>`
 - [ ] **Leg A — storefront roll** via `promote-storefronts.yml`
@@ -171,6 +174,9 @@ List every grove-sites PR that is bundled into this train's storefront images.
       did not run, **do not flip** — it rides the next train (planned outcome, no
       escalation). **Rollback = flag off.** Path A env-file upsert +
       `up -d --force-recreate --no-deps odoo`; a plain restart does nothing.
+      A Stripe Tax flip cannot be proven on prod with a test order (live keys;
+      deposit sessions skip tax): the proof is the first balance settlement, and
+      a Discord `Stripe Tax FALLBACK` alert is the failure tell.
       - gates passed? `<fill: yes/no + evidence>`  → flipped? `<fill>`
 
 ## Post-promote verification
@@ -185,7 +191,9 @@ List every grove-sites PR that is bundled into this train's storefront images.
 
 ## Teardown (`<teardown date>`) — COMPUTE ONLY
 
-- [ ] `qa-l3-teardown.sh` run — tears down QA **compute** only.
+- [ ] `qa-l3-teardown.sh` run — tears down QA **compute** only (the 4 apps,
+      the Odoo droplet, 2 volume attachments, the QA Valkey cache). Run it in a
+      real interactive terminal: the typed confirm aborts on a non-TTY stdin.
       **Keeps** PG / filestore / reserved-IP / DNS. **NEVER** run the DNS script.
 - [ ] QA App Platform apps **destroyed** (`digitalocean_app.tenant`) — GOL-2327
       resolved as **Option A: destroy**, not park and not scale-to-zero. Anything

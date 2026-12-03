@@ -38,9 +38,8 @@ odoo --init=base,$AUTO_UPGRADE_MODULES --update=$AUTO_UPGRADE_MODULES \
 ```
 
 - **Opt-in** via `AUTO_UPGRADE_MODULES` (comma list; today `grove_headless,grove_support,grove_calendar,grove_schedule_f`
-  in the committed prod compose, plus the livechat stack on QA; the live prod box
-  does not carry `grove_schedule_f` yet, see the rider in
-  [`RUNBOOK-release-train.md`](RUNBOOK-release-train.md)) in
+  in the committed prod compose and, since the Train #6 promote on 2026-12-02,
+  on the live prod box too; plus the livechat stack on QA) in
   the qa (`environments/qa-app-platform/compose/docker-compose.qa.yml`) and
   production (`environments/production/compose/docker-compose.odoo.yml`) compose
   `environment:` blocks. Local / preview / testing don't set it → untouched.
@@ -269,9 +268,11 @@ asserted amounts for a WV *and* a non-WV address (grove-odoo-modules
 `docs/stripe-tax-cutover.md`, Gate 4).
 
 **The train rule (ruled 2026-10-02, GOL-2584): ship inert, flip at the Wednesday
-promote only if the gates passed.** The Terraform chain lands with
-`grove_stripe_tax_tenants` empty, so prod keeps running the pre-GOL-2568 path no
-matter what merged. Then, at promote (step 7 of the order of operations in
+promote only if the gates passed.** The Terraform chain landed with
+`grove_stripe_tax_tenants` empty, so prod kept running the pre-GOL-2568 path no
+matter what merged. (Since the Train #6 cutover the prod default is
+`["nursery"]`, #1055: nursery is ON on prod as of 2026-12-03, goldberry and ggg
+are off.) Then, at promote (step 7 of the order of operations in
 `RUNBOOK-release-train.md`):
 
 - **Gates 3 + 4 green on QA** -- the gate runner is grove-odoo-modules #826, which
@@ -289,7 +290,7 @@ matter what merged. Then, at promote (step 7 of the order of operations in
 > have stopped taking. **Gate the flip on a non-deposit checkout assertion.**
 
 All three keys are now rendered **unconditionally** by the committed Terraform
-chain — `var.grove_stripe_tax_tenants` (a set of tenant slugs, empty by default)
+chain — `var.grove_stripe_tax_tenants` (a set of tenant slugs; `["nursery"]` on prod since #1055, empty on QA)
 → `cloud-init-odoo.yaml.tpl` `/etc/grove/.env` → the odoo service's
 `environment:` block in `compose/docker-compose.odoo.yml`. That matters because
 of the GOL-1772/GOL-1786 footgun: a key that is **not listed in the deployed
@@ -313,12 +314,22 @@ docker compose --env-file /etc/grove/.env exec -T odoo printenv GROVE_STRIPE_TAX
 # -> 1        (files converged + process not = the state that looks live and charges Odoo tax)
 ```
 
-Then place one real test order per address class and check
-`sale.order.grove_stripe_tax_amount` / `grove_stripe_tax_jurisdictions` are
-written back by the `checkout.session.completed` webhook.
+On **QA** (Stripe test keys), then place one test order per address class and
+check `sale.order.grove_stripe_tax_amount` / `grove_stripe_tax_jurisdictions`
+are written back by the `checkout.session.completed` webhook.
+
+**Do not try that on prod.** Prod runs live Stripe keys, so test cards are
+declined, and a deposit order proves nothing: the deposit session carries no
+`automatic_tax` (see the warning above), and from Oct 16 to Apr 30 every
+shipped nursery order is a deposit. On prod the proof is the first balance
+settlement after the flip: the order gets `grove_stripe_tax_amount`, and no
+`Stripe Tax FALLBACK` alert appears in Discord. A FALLBACK alert means the
+ship-time calculation failed and the balance settled on Odoo's tax. The Train #6
+nursery flip (2026-12-03) is still unproven on a real charge.
 
 **Rollback:** drop the line (or set it to `0`) and recreate the container the
-same way. No code change, no data migration; in-flight Stripe sessions settle
+same way, and remove the slug from the `grove_stripe_tax_tenants` default in
+`production/variables.tf` so a rebuild does not turn it back on. No code change, no data migration; in-flight Stripe sessions settle
 normally and new sessions go back to the Odoo WV tax line.
 
 ### The money guard -- the real success condition

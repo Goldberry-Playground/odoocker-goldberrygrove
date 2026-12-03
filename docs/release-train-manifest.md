@@ -37,6 +37,7 @@ was retired 2026-09-29 (ADR-010).
 ```
 ### Train #N — week of YYYY-MM-DD
 
+- **Freeze (Fri before):** YYYY-MM-DD EOD ET  (the SHAs QA is pinned to)
 - **QA-up date (Mon):** YYYY-MM-DD  (`make qa-l3-up`)
 - **Promote date (Wed):** YYYY-MM-DD
 - **Teardown date (Thu):** YYYY-MM-DD
@@ -79,6 +80,9 @@ was retired 2026-09-29 (ADR-010).
 
 #### Promote (Wed — Josh approves production environment)
 - [ ] Reconcile PRs deduped (no competing storefront pins) — winner: #___, closed: #___
+      (bot-opened reconcile PRs can hold their required checks at
+      `action_required`; approve each held run, a review does not release them:
+      RUNBOOK-release-train.md step 5)
 - [ ] **Odoo image step (before everything else), when the train carries one:**
       `IMAGE_TAG=<odoocker sha> EXPECT_DIGEST=<digest> scripts/prod-odoo-image-apply.sh --apply`
       — PITR point: <fill>, rollback tag: <fill>
@@ -96,7 +100,9 @@ was retired 2026-09-29 (ADR-010).
 - [ ] **Named flag step (step 7), only if this train carries one:** per-tenant env
       flags like `GROVE_STRIPE_TAX_{TENANT}` ship **OFF** and flip here **only if
       their QA gates passed**; otherwise they ride the next train (planned outcome,
-      no escalation). **Rollback = flag off.**
+      no escalation). **Rollback = flag off.** A Stripe Tax flip is not provable
+      on prod by a test order (live keys, and deposit sessions skip tax): record
+      it as unproven until the first balance settlement.
   - gates passed? <fill: yes/no + evidence>  → flipped? <fill>
 - **Storefront image pinned:** <SHA>  (`hub_image_tag` == `tenant_image_tag`)
 - **Consult image pinned (only if this train moved it):** <AgriforestryOS SHA>
@@ -106,7 +112,9 @@ was retired 2026-09-29 (ADR-010).
 - **Prod verified:** rate probe / health-check link
 
 #### Teardown (Thu — first-of-cycle compute-down)
-- [ ] `bash scripts/qa-l3-teardown.sh compute`
+- [ ] `bash scripts/qa-l3-teardown.sh compute` (from a real interactive
+      terminal: the typed confirm aborts on a non-TTY stdin). Also destroys the
+      QA Valkey cache `grove-qa-l3-valkey`.
 - [ ] Survivors confirmed present (Managed PG, filestore + LE-cert volumes, reserved IP, DNS zone + CF delegation)
 - [ ] Re-up verified at NEXT train (`make qa-l3-up` -> health green)
 ```
