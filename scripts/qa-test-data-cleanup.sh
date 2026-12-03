@@ -19,7 +19,7 @@
 #   (b) 1Password `op run` (local operator with Grove QA vault access). Point
 #       QA_CLEANUP_ENV_OP at an op env-file whose op:// refs resolve ODOO_DB /
 #       ODOO_LOGIN / ODOO_API_KEY (+ optional ODOO_XMLRPC_URL). A ready template
-#       lives at scripts/qa-test-data-cleanup.env.op — fill in the item id, then:
+#       lives at scripts/qa-test-data-cleanup.env.op (refs point at the QA Odoo vault item):
 #           QA_CLEANUP_ENV_OP=scripts/qa-test-data-cleanup.env.op \
 #           bash scripts/qa-test-data-cleanup.sh --apply
 #
