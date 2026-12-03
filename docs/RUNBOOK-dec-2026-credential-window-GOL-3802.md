@@ -5,8 +5,16 @@ rotations are batched into **one December 2026 window** instead of being minted 
 per ticket. This is the single checklist for that window.
 **Owner of the window:** Josh (every mint/revoke needs a console login an agent does not have).
 **Prep + verification:** DevOps - Terra. **Tracker:** GOL-3802 — closing it `done` wakes
-GOL-2760 → GOL-2755 (R2 probe → state-locking decision); GOL-2306, GOL-2956 and GOL-3503
-are the other tickets waiting on it.
+GOL-2760 → GOL-2755 (R2 probe → state-locking decision); GOL-2306, GOL-2330, GOL-2956 and
+GOL-3503 are the other tickets waiting on it.
+
+**When (Josh, 2026-12-03):** **Fri 2026-12-18 → Wed 2026-12-23**, *after* the Train #7
+teardown. QA is down and no promote is in flight in that gap, so a token that turns out
+wrong cannot block a release train. **Nothing is rotated before 12-18.** If Train #7's
+teardown slips past 12-18, the window slides with it; it never overlaps a train. The
+2026-12-03 audit session runs a read-only `cred-window-verify.sh all` pre-check so the
+alive / dead / shared state below is current going in; re-run it on the morning of the
+window anyway.
 
 Everything in **Measured** below was read on 2026-11-06 from the agent plane with the
 read-only 1Password service account; only status codes / fingerprints / prefixes were
