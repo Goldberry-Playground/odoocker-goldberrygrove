@@ -95,6 +95,11 @@ jobs:
         env:
           SHELLCHECK_OPTS: -e SC1091
         with:
+          # GOL-4148: pin the ShellCheck binary. `stable` floated to v0.12.0
+          # on 2026-12-03, whose new SC2337 (grep -q in a pipefail pipe)
+          # turned every PR + merge-group run red with no diff in scripts/.
+          # Bump deliberately in its own PR after clearing new findings.
+          version: v0.11.0
           scandir: ./scripts
           severity: warning
 
