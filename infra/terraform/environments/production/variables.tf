@@ -145,9 +145,9 @@ variable "odoo_filestore_volume_size_gb" {
 }
 
 variable "odoo_image_tag" {
-  description = "Tag of the grove-odoo image to deploy (ghcr.io/goldberry-playground/grove-odoo:<tag>). 'latest' tracks main; pin to a SHA for a reproducible prod release."
+  description = "Tag of the grove-odoo image to deploy (ghcr.io/goldberry-playground/grove-odoo:<tag>). 'latest' tracks main; pin to a SHA for a reproducible prod release. PINNED 2026-12-02 (Train #6): prod was moved to this tag by scripts/prod-odoo-image-apply.sh (digest sha256:a890dd07e1e852d182c3bc4321a03cc505c88154b5219b7b1d06e936f771505d, Odoo 19.0-20261102); this default is a catch-up so the next rebuild does not go back to 'latest' (docs/RUNBOOK-release-train.md)."
   type        = string
-  default     = "latest"
+  default     = "07a3bbe0268dd46a5c33d21b98ba6179d9300f0f"
 }
 
 variable "custom_modules_ref" {
