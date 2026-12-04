@@ -28,8 +28,10 @@ droplet, so its env stays put through the whole window.
    `CHECKOUT_HOLD` does nothing. Check the live tag first
    (`doctl apps list -o json | jq -r '.[] | select(.spec.name=="grove-nursery-prod") | .spec.services[0].image.tag'`).
    It must be at or after the grove-sites commit that added the gate.
-2. **Rehearse it on QA** while QA is up: set `CHECKOUT_HOLD=1` on the QA nursery
-   app, then work through the four checks under "Verify ON" below. Next,
+2. **Rehearse it on QA** while QA is up. QA has the same switch,
+   `var.nursery_checkout_hold` in `qa-app-platform`. Apply it with
+   `-var nursery_checkout_hold=true`, targeted at the QA nursery app, then roll
+   that app. Then work through the four checks under "Verify ON" below. Next,
    restart the QA odoo container (`docker compose ... restart odoo`, or the
    `-u` rehearsal) and check that the hold is **still** in force. This is the
    acceptance check for "survives an Odoo restart".

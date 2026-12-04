@@ -442,6 +442,18 @@ resource "digitalocean_app" "tenant" {
         }
       }
 
+      # Nursery checkout maintenance hold (GOL-4191), NURSERY ONLY. Same
+      # contract as the production block; QA rehearses it, including that an
+      # Odoo restart / -u leaves it in force.
+      dynamic "env" {
+        for_each = each.key == "nursery" && var.nursery_checkout_hold ? [1] : []
+        content {
+          key   = "CHECKOUT_HOLD"
+          value = "1"
+          scope = "RUN_TIME"
+        }
+      }
+
       # Shared Valkey data cache (GOL-3907, valkey.tf), always on in QA.
       # VALKEY_URL is the QA cluster's rediss:// URI and carries the password
       # -- never print it. Namespace keeps each tenant's entries apart from the others.
