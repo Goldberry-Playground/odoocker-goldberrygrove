@@ -16,7 +16,7 @@ teardown slips past 12-18, the window slides with it; it never overlaps a train.
 alive / dead / shared state below is current going in; re-run it on the morning of the
 window anyway.
 
-**Pre-check 2026-12-03** (`all`, run from Josh's Mac; output in the audit package `audit-2026-12-03/cred-precheck-2026-12-03.txt`): everything below is unchanged **except** `Grove Infra/account_cloudflare_api_token`, which is alive again until 2026-12-08 (item 3). The Paperclip check returned no status because `PAPERCLIP_COMPANY_ID` was unset; the script now has a default for it.
+**Pre-check 2026-12-03** (`all`, run from Josh's Mac; output in the audit package `audit-2026-12-03/cred-precheck-2026-12-03.txt`): everything below is unchanged **except** `Grove Infra/account_cloudflare_api_token`, which is alive again (item 3). Josh extended it in the CF dashboard on 2026-12-03, so it no longer lapses 12-08: re-measured 2026-12-04 with `cred-window-verify.sh cf`, it is active on 4 zones and expires **2027-03-04T04:59Z**. `cloudflare_analytics_read_token` (previously no expiry) now also ends 2027-03-04T04:59Z. Neither token value changed and nothing was repointed. The Paperclip check returned no status because `PAPERCLIP_COMPANY_ID` was unset; the script now has a default for it.
 
 Everything in **Measured** below was read on 2026-11-06 from the agent plane with the
 read-only 1Password service account; only status codes / fingerprints / prefixes were
@@ -173,8 +173,8 @@ if a consumer fails and you cannot widen the new token in the moment.
 | `Grove Prod/Cloudflare API Token/credential` | **alive**, user-owned (`cfut_z…`), no expiry | 4 | `production/.env.op`, `cloudflare-policy/.env.op`, CI `prod-plan-guard.yml` / `terraform-drift.yml` / `promote-storefronts.yml` (`CLOUDFLARE_API_TOKEN`) |
 | `Grove Infra/cf_zone_api_key` | **alive**, user-owned (`cfut_6…`), no expiry | **4** (QA only needs `gatheringatthegrove.com`) | `qa-app-platform/.env.op` (and the droplet's Caddy DNS-01 via `var.cloudflare_api_token`) |
 | `Grove Prod/odoocker/CLOUDFLARE_API_TOKEN` | **alive — SAME VALUE as `cf_zone_api_key`** | 4 | **none on `main`** (GOL-1770 repointed CI off it) |
-| `Grove Infra/account_cloudflare_api_token` | **re-measured 2026-12-03: ALIVE again, expires 2026-12-08T04:59Z** (was dead 2026-08-19 → 2026-11-06) | 4 | **grove-sites `infra/terraform/cloudflare/.env.op`** — the original GOL-264 edge root. It manages the same per-zone "Grove edge policy" rulesets that odoocker `cloudflare-policy` owns today on the prod token, and no grove-sites workflow runs it. Nothing in odoocker reads it. See *12-08 expiry* below. |
-| `Grove Infra/cloudflare_analytics_read_token` | **alive**, account-owned (`cfat_w…`) | 4 | none in odoocker / grove-sites / AgenticOS code search — Josh to confirm (obs? a dashboard?) |
+| `Grove Infra/account_cloudflare_api_token` | **re-measured 2026-12-04: ALIVE, extended by Josh 12-03, expires 2027-03-04T04:59Z** (was dead 2026-08-19 → 2026-11-06; briefly 12-08) | 4 | **grove-sites `infra/terraform/cloudflare/.env.op`** — the original GOL-264 edge root. It manages the same per-zone "Grove edge policy" rulesets that odoocker `cloudflare-policy` owns today on the prod token, and no grove-sites workflow runs it. Nothing in odoocker reads it. See *Retire it, don't wait for expiry* below. |
+| `Grove Infra/cloudflare_analytics_read_token` | **alive**, account-owned (`cfat_w…`), expires 2027-03-04T04:59Z (set 12-03; was no expiry) | 4 | none in odoocker / grove-sites / AgenticOS code search — Josh to confirm (obs? a dashboard?) |
 | R2 `r2_access_key_id` / `r2_secret_access_key` | **absent** | — | `docs/RUNBOOK-r2-state-lock-probe-GOL-2760.md` Step 1–3 (GOL-2760 → GOL-2755) |
 
 **Mint**
@@ -185,19 +185,28 @@ if a consumer fails and you cannot widen the new token in the moment.
 | 3b | `grove-qa-dns-2026-12` → `Grove Infra/cf_zone_api_key` (**overwrite**) | Zone scope, **`gatheringatthegrove.com` only**: Zone · Read; DNS · Edit | QA `qa.gatheringatthegrove.com` records + Caddy DNS-01. Today's token sees all four zones — down-scope. |
 | 3c | **R2** — exactly `RUNBOOK-r2-state-lock-probe-GOL-2760.md` **Step 0**: bucket `grove-tf-state-probe`; R2 API token *Object Read & Write* scoped to that bucket only; S3 key pair → **new** fields `Grove Infra/r2_access_key_id` + `r2_secret_access_key`; post the account-id on GOL-2760 | the probe needs nothing more; an account-wide `Workers R2 Storage: Edit` token is explicitly *not* wanted. |
 | — | `Grove Prod/odoocker/CLOUDFLARE_API_TOKEN` | **delete the field** (duplicate of 3b's old value, no consumer) | one value per field |
-| — | `Grove Infra/account_cloudflare_api_token` | **delete the field** (lapses 2026-12-08; do NOT extend) | and revoke it in the CF dashboard if it still lists |
+| — | `Grove Infra/account_cloudflare_api_token` | **revoke in the CF dashboard + delete the field** (extended to 2027-03-04, so it will NOT lapse on its own; do not extend again) | revoke first, then delete; may be done before the window (see below) |
 | — | `Grove Infra/cloudflare_analytics_read_token` | keep **if** Josh names a consumer; otherwise revoke + delete | |
 
-**12-08 expiry (pre-check 2026-12-03): let it lapse.** `account_cloudflare_api_token` expires
-2026-12-08T04:59Z, ten days before the window. Its only reader is the grove-sites
-`infra/terraform/cloudflare` root, which owns the same four zone entrypoint rulesets
-(`http_request_firewall_custom`, cache rules) as odoocker `cloudflare-policy`. That makes two
-Terraform owners for one resource. **Do not extend the token, and do not repoint that root at
-`Grove Prod/Cloudflare API Token`**, because either one lets the duplicate root `apply`
-over `cloudflare-policy`. After 12-08 the only thing that stops working is
-`terraform plan` in a root nobody runs. Retiring that root (README pointer to
-`cloudflare-policy`, `.env.op` removed, its state in `grove-tf-state` left untouched, no
-`destroy`) is a grove-sites follow-up and is not part of this window.
+**Retire it, don't wait for expiry (updated 2026-12-04).** The 12-03 plan was to let
+`account_cloudflare_api_token` lapse on 2026-12-08. Josh extended it on 12-03 (before that
+plan was read), so it now lives until **2027-03-04T04:59Z** and only the revoke + field
+delete above retires it. The reason not to keep it is unchanged: its only reader is the
+grove-sites `infra/terraform/cloudflare` root, which owns the same four zone entrypoint
+rulesets (`http_request_firewall_custom`, cache rules) as odoocker `cloudflare-policy`. That
+makes two Terraform owners for one resource, and a live token lets the duplicate root
+`apply` over `cloudflare-policy` (geo blocks ×4, cache rules). **Do not extend it again, and
+do not repoint that root at `Grove Prod/Cloudflare API Token`.**
+
+Revoking it earlier than the window is fine and preferred: nothing in odoocker reads it, no
+grove-sites workflow runs that root, and the only effect is that `terraform plan` stops
+working in a root nobody runs. To do it early: CF dashboard → *My Profile → API Tokens* →
+revoke the token whose value matches the vault field, then delete
+`Grove Infra/account_cloudflare_api_token`, then `cred-window-verify.sh cf` should report
+that field as missing. If it is still listed on window day, do it as the row above says.
+Retiring that root (README pointer to `cloudflare-policy`, `.env.op` removed, its state in
+`grove-tf-state` left untouched, no `destroy`) is a grove-sites follow-up and is not part of
+this window.
 
 **Consumers to reconfigure** — none by code (same labels).
 
