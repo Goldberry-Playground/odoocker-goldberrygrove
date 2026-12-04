@@ -1,0 +1,136 @@
+# Runbook: nursery checkout maintenance hold (GOL-4191)
+
+A switch that pauses **nursery** checkout before any Stripe money moves. It
+exists for the company-3 window in GOL-4185 / GOL-4021: after
+`-u grove_schedule_f` detaches At The Grove Nursery (company 3) from the farm,
+and before `setup_books.py --company nursery` gives it a chart, journals and a
+company-3 Stripe journal. In that window a nursery Stripe payment can succeed
+at Stripe while the Odoo `account.payment` post throws
+(`The journal ... must belong to the same company`). That is money captured and
+not reconciled. The hold stops the charge from starting.
+
+| What | Where |
+|---|---|
+| Switch | `var.nursery_checkout_hold` (bool, default `false`), `infra/terraform/environments/production/variables.tf` |
+| What it sets | `CHECKOUT_HOLD=1` (RUN_TIME) on `digitalocean_app.tenant["nursery"]` only (`apps.tf`) |
+| What reads it | the grove-sites nursery app: `/api/checkout` and `/api/checkout/session` answer **503** `{"code":"checkout_paused"}` before calling Odoo, and the checkout page shows the paused copy with Pay disabled (grove-sites code, Ada) |
+| Not affected | goldberry, GGG and hub apps (different resources), and the Odoo droplet |
+
+**Why it lives on the storefront and not in Odoo (board ruling, Josh 12-04):** the
+window includes an Odoo `-u` and restarts. A flag in Odoo (a system parameter, a
+module setting or the odoo container env) could be cleared or reloaded by that
+step. The nursery App Platform app is not touched by anything on the Odoo
+droplet, so its env stays put through the whole window.
+
+## Before the window (once)
+
+1. **The nursery image on prod must carry the gate.** Before the gate code ships,
+   `CHECKOUT_HOLD` does nothing. Check the live tag first
+   (`doctl apps list -o json | jq -r '.[] | select(.spec.name=="grove-nursery-prod") | .spec.services[0].image.tag'`).
+   It must be at or after the grove-sites commit that added the gate.
+2. **Rehearse it on QA** while QA is up: set `CHECKOUT_HOLD=1` on the QA nursery
+   app, then work through the four checks under "Verify ON" below. Next,
+   restart the QA odoo container (`docker compose ... restart odoo`, or the
+   `-u` rehearsal) and check that the hold is **still** in force. This is the
+   acceptance check for "survives an Odoo restart".
+
+## Flag ON
+
+Run from a clean checkout of `odoocker` `main`, with the same `.env.op` used
+for other manual prod applies:
+
+```bash
+cd infra/terraform/environments/production
+terraform init -backend-config=backend.hcl
+op run --env-file=.env.op -- terraform plan  -target='digitalocean_app.tenant["nursery"]' -var nursery_checkout_hold=true
+#   Expect exactly ONE change: digitalocean_app.tenant["nursery"] updated in place,
+#   adding the CHECKOUT_HOLD env. If the plan also moves the image tag, STOP:
+#   main's pin has drifted from prod; reconcile it first.
+op run --env-file=.env.op -- terraform apply -target='digitalocean_app.tenant["nursery"]' -var nursery_checkout_hold=true
+# A spec apply alone does not roll GHCR apps (GOL-1607 Lesson 1), so roll it:
+doctl apps create-deployment "$(doctl apps list -o json | jq -r '.[] | select(.spec.name=="grove-nursery-prod") | .id')" --wait
+```
+
+The nursery app runs 2 instances and rolls them one at a time. Expect a few
+minutes; the store stays up the whole time.
+
+### Verify ON (all four checks before `-u grove_schedule_f`)
+
+```bash
+# 1. The paused answer. A fake body is fine; the hold answers before it validates.
+curl -sS -o /dev/stderr -w '%{http_code}\n' -X POST https://atthegrovenursery.com/api/checkout/session \
+  -H 'Origin: https://atthegrovenursery.com' -H 'Content-Type: application/json' -d '{}'
+#   -> 503 and a body containing "checkout_paused"
+# 2. Same for the draft-order route:
+curl -sS -o /dev/stderr -w '%{http_code}\n' -X POST https://atthegrovenursery.com/api/checkout \
+  -H 'Origin: https://atthegrovenursery.com' -H 'Content-Type: application/json' -d '{}'
+#   -> 503 checkout_paused
+```
+
+3. Open `https://atthegrovenursery.com/checkout` with something in the cart. You
+   should see the "nursery checkout is briefly paused" message and a disabled Pay
+   button.
+4. Open a farm or GGG checkout and check that it still gets to the Stripe page.
+   Do not pay.
+
+### Drain sessions opened before the flag
+
+The hold stops **new** Stripe Checkout sessions. A shopper who reached Stripe's
+hosted page just before the flag went on can still pay. A Checkout session
+stays open for up to 24 h. In the nursery Stripe account, before
+`-u grove_schedule_f`:
+
+- Dashboard: Payments → Checkout sessions, filter **Open**. Expire each open one.
+- Or with the API, using the nursery secret key:
+  `GET /v1/checkout/sessions?status=open` and then
+  `POST /v1/checkout/sessions/{id}/expire` for each one.
+
+Zero open sessions means nothing can capture money in the window.
+
+## The window
+
+Do the GOL-4185 / GOL-4021 steps from the books runbook (grove-odoo-modules
+`docs/books-runbook.md`):
+
+- `-u grove_schedule_f`
+- check that nursery `parent_id` IS NULL
+- `setup_books.py --company nursery`
+- re-point the nursery Stripe provider to the company-3 journal
+- a nursery test order posts clean: payment on a company-3 journal, tax not zero
+
+The test order needs checkout. Run it from QA's rehearsal, or turn the hold off
+only once the Stripe provider is re-pointed. Do not place a real-money test while
+the hold is ON.
+
+**Do not run `promote-storefronts.yml` or any other apply that targets the
+nursery app during the window.** Those runs use `main`, where
+`nursery_checkout_hold` is `false`, so they would quietly turn the hold off.
+
+## Flag OFF
+
+```bash
+op run --env-file=.env.op -- terraform plan  -target='digitalocean_app.tenant["nursery"]'
+#   Expect one in-place change on the nursery app: CHECKOUT_HOLD removed.
+op run --env-file=.env.op -- terraform apply -target='digitalocean_app.tenant["nursery"]'
+doctl apps create-deployment "$(doctl apps list -o json | jq -r '.[] | select(.spec.name=="grove-nursery-prod") | .id')" --wait
+```
+
+To verify, run the same two curls. Both should now return **400**, a validation
+error for the empty body, not 503. Then the checkout page should show no paused
+copy and Pay should be enabled.
+
+## Rollback / failure
+
+- **Books steps fail (setup_books or the Stripe re-point):** leave the hold
+  **ON**. Nursery stays paused and no money is captured until it is fixed. The
+  detach can stay in place safely (it is idempotent).
+- **The flag-ON deploy fails, or the curls do not return 503:** do **not** start
+  `-u grove_schedule_f`. Use the edge fallback below, or put off the window.
+- **Edge fallback (click-op, Josh, Cloudflare dashboard):** in the
+  `atthegrovenursery.com` zone, go to Security → WAF → Custom rules and add a
+  rule *"GOL-4191 nursery checkout hold"*. Expression:
+  `(http.request.method eq "POST" and starts_with(http.request.uri.path, "/api/checkout"))`,
+  action **Block**. This works at once and does not depend on the app image.
+  The shopper sees a generic checkout error instead of the friendly copy. Delete
+  the rule at flag-OFF time. It is not in Terraform because this root's
+  Cloudflare token has no WAF edit scope (see `var.cloudflare_api_token`).
