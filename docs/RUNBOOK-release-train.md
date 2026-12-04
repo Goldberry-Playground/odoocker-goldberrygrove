@@ -502,6 +502,27 @@ Skip the rider: the promote is unaffected, and the books module is installed
 later (after the image step) with the same script followed by
 `scripts/module-upgrade.sh`, or by hand in Apps.
 
+**Image addons (Train #7, GOL-4179).** `account_statement_import_online`,
+`account_statement_import_online_stripe` and `account_asset_management` are OCA
+addons that ship in the image, not in grove-odoo-modules. Append them with
+`MODULE_SOURCE=image`: gate 1 is skipped (no `TARGET_REF`), and gate 2 checks
+that each module's own directory is in the running container. Run them at the
+same point, before Leg B:
+
+```bash
+for M in account_statement_import_online account_statement_import_online_stripe; do
+  MODULE=$M MODULE_SOURCE=image REQUIRE_ADDONS="" NO_RECREATE=1 \
+    scripts/prod-auto-upgrade-add.sh --apply
+done
+# last one recreates odoo (drop the recreate with NO_RECREATE=1 only if
+# step 2 runs right after and recreates it anyway)
+MODULE=account_asset_management MODULE_SOURCE=image \
+  REQUIRE_ADDONS="report_xlsx_helper" scripts/prod-auto-upgrade-add.sh --apply
+```
+
+Check after Leg B: all three show **Installed** in Apps, and
+`seed_asset_profiles.py --dry-run` (grove-odoo-modules `scripts/`) exits 0.
+
 Why step 2 comes first: the recreate it performs happens on the *current*
 modules revision, so the entrypoint's marker says "unchanged" and no upgrade
 runs; Leg B then advances the pin and the rev-gated pass picks up the longer

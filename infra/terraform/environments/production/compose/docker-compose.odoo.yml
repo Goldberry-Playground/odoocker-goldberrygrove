@@ -112,7 +112,14 @@ services:
       # still running an image built before #986 would crash-loop on the boot
       # --init, so on the LIVE box scripts/prod-auto-upgrade-add.sh appends it
       # only after proving both addons exist inside the running container.
-      AUTO_UPGRADE_MODULES: grove_headless,grove_support,grove_calendar,grove_schedule_f
+      #
+      # GOL-4179 (Train #7): account_statement_import_online,
+      # account_statement_import_online_stripe and account_asset_management
+      # appended (books, GOL-4021). All three are OCA addons in the IMAGE, so
+      # on the LIVE box scripts/prod-auto-upgrade-add.sh appends them with
+      # MODULE_SOURCE=image (gate 2 proves each dir is in the container; there
+      # is no grove-odoo-modules manifest to check).
+      AUTO_UPGRADE_MODULES: grove_headless,grove_support,grove_calendar,grove_schedule_f,account_statement_import_online,account_statement_import_online_stripe,account_asset_management
       # Stripe LIVE-mode prod checkout (GOL-973). grove_headless reads these
       # from os.environ (LOWERCASE names, controllers/main.py). The odoo process
       # env comes ONLY from this compose environment block -- the /.env mount

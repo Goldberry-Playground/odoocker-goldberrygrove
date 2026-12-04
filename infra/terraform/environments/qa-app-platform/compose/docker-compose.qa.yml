@@ -130,7 +130,15 @@ services:
       # account_budget_oca) ship in the image since odoocker#1043. Same rule as
       # grove_calendar: merge this only once grove_ops/__manifest__.py is on
       # grove-odoo-modules main, or a QA bring-up's --init crash-loops odoo.
-      AUTO_UPGRADE_MODULES: grove_headless,im_livechat,website_livechat,crm,grove_support,grove_calendar,grove_schedule_f,grove_ops
+      #
+      # GOL-4179 (Train #7): three OCA addons appended for the books work
+      # (GOL-4021): account_statement_import_online (+ _stripe, the Stripe
+      # feed for the nursery STRP journal) and account_asset_management
+      # (seed_asset_profiles.py). They ship in the IMAGE
+      # (odoo/third-party-addons.txt), not the git-synced tree, so the list
+      # is safe on any grove-odoo-modules revision; their deps
+      # (account_statement_import_base, report_xlsx_helper) are in the image too.
+      AUTO_UPGRADE_MODULES: grove_headless,im_livechat,website_livechat,crm,grove_support,grove_calendar,grove_schedule_f,grove_ops,account_statement_import_online,account_statement_import_online_stripe,account_asset_management
       # Stripe TEST-mode sandbox checkout (GOL-688). grove_headless reads these
       # from os.environ (LOWERCASE names, controllers/main.py). The odoo process
       # env comes ONLY from this compose environment block -- the /.env mount
