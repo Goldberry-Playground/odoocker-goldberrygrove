@@ -640,6 +640,13 @@ variable "nursery_planner_enabled" {
   default     = true
 }
 
+# Same shape as production/variables.tf nursery_checkout_hold (GOL-4191).
+variable "nursery_checkout_hold" {
+  description = "true = emit CHECKOUT_HOLD=1 (RUN_TIME) on the QA nursery app, so nursery checkout answers 503 checkout_paused before any Odoo order or Stripe session. Used to rehearse the prod maintenance hold (docs/RUNBOOK-nursery-checkout-hold.md). false (default) = normal checkout. Nursery only."
+  type        = bool
+  default     = false
+}
+
 # grove_support's chat-start Discord ping (grove_support/models/discord.py)
 # reads os.environ DISCORD_SUPPORT_WEBHOOK_URL, then DISCORD_OPS_WEBHOOK_URL
 # (gom#384) -- it does not fall back to
