@@ -22,6 +22,33 @@ module setting or the odoo container env) could be cleared or reloaded by that
 step. The nursery App Platform app is not touched by anything on the Odoo
 droplet, so its env stays put through the whole window.
 
+## When the window opens: at the Leg B promote, not a separate `-u`
+
+`grove_schedule_f` is in prod `AUTO_UPGRADE_MODULES`
+(`scripts/prod-modules-promote.sh`, pre-flight 4). The detach is its
+19.0.1.1.0 post-migrate (gom#456), so it runs **as part of the Train #7 Leg B
+promote** (`prod-modules-promote.sh`, Wed 2026-12-16). It does not wait for a
+hand-run `-u`. That means:
+
+- **Flag ON before the Leg B promote starts**, and confirm it with the verify
+  curls.
+- The normal promote order is Leg B (modules) **then** Leg A (storefronts). Under
+  that order the gate code is not on prod yet when the detach runs. For Train #7,
+  pick one of these:
+  1. **Recommended:** promote **Leg A first** on 12-16, so the gate code is live.
+     Then flag ON and drain. Then Leg B (the detach). Then the books steps. Then
+     flag OFF. Leg A has no dependency on the new modules for this train;
+     re-check this at go/no-go.
+  2. Keep the normal order and use the **edge fallback** below for the window:
+     put the CF WAF block rule in before Leg B, and delete it after the books
+     steps.
+- Whichever is used, the go/no-go (12-10) records the choice on the Train #7
+  manifest (GOL-4097).
+
+The same applies to QA: the Train #7 QA bring-up (12-14) runs the detach as
+the modules come up. Turn the QA hold ON in the same apply as the bring-up, or
+right after it, to rehearse.
+
 ## Before the window (once)
 
 1. **The nursery image on prod must carry the gate.** Before the gate code ships,
