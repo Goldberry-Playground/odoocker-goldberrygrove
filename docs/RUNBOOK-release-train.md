@@ -151,8 +151,12 @@ The `qa` apex A record (`digitalocean_record.qa_apex`) points at the QA
 reserved IP (`digitalocean_reserved_ip.odoo`, `134.199.250.37` as of Train #6).
 That reserved IP survives teardown on purpose, so DNS stays stable from train
 to train. With no droplet attached, 22/80/443 are closed or filtered. The
-per-host records (`odoo.qa`, `nursery.qa`, …) do disappear. Don't delete the
-record. The takeover risk only appears if the reserved IP itself is released,
+standalone `odoo.qa` A record (`digitalocean_record.odoo`) survives alongside
+the apex — same reserved IP, ports closed. What does disappear is the set of
+per-host frontend CNAMEs (`hub.qa`, `goldberry.qa`, `ggg.qa`, `nursery.qa`):
+those are managed by App Platform (`apps.tf`), so they go with the app on
+teardown. Don't delete the apex record. The takeover risk only appears if the
+reserved IP itself is released,
 so if you ever release it, delete the `qa` A record in the same change
 (GOL-4164).
 
