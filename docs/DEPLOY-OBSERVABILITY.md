@@ -1,5 +1,7 @@
 # Deploying the Grove observability stack to production
 
+> **Status 2026-12-06: DONE, historical.** The observability environment was applied on 2026-07-11 as the droplet `grove-obs` (`infra/terraform/environments/observability/README.md`), and it is the only observability plane. The "open items" and go-live checklist below are history; do not create a second observability environment from them. The workflows `qa-deploy` and `sync-qa-on-main-push` and the file `release-manifest.yaml` named below no longer exist.
+
 The observability stack (OpenObserve + Keep + the synthetic / cost / do-metrics
 bridges + OTel Collector + Beyla, plus self-hosted Plausible) is a **separate
 failure domain from the app plane** (ADR-007 / ADR-008): if the Odoo droplet and

@@ -75,7 +75,7 @@ Verify after apply (self-contained — `$ODOO_URI` is derived here, not inherite
 from the manual block this PR removed):
 
 ```sh
-CID=$(doctl databases list --format ID,Name --no-header | awk '$2=="grove-prod-l3-pg"{print $1}')  # or grove-qa-l3-pg
+CID=$(doctl databases list --format ID,Name --no-header | awk '$2=="grove-prod-pg"{print $1}')  # or grove-qa-l3-pg
 # doadmin connection URI, retargeted from defaultdb to the odoo DB (public host, sslmode=require):
 ODOO_URI=$(doctl databases connection "$CID" --format URI --no-header | sed 's#/defaultdb#/odoo#')
 psql "$ODOO_URI" -tAc "SELECT has_schema_privilege('odoo','public','CREATE');"  # → t

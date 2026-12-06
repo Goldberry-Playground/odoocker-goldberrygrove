@@ -13,7 +13,7 @@ The new QA shape from [ADR-007](../../../../docs/ADR/007-level-3-app-platform-mi
 | **4** | DNS cutover (qa-l3 → qa subdomain) | ✅ accelerated 2026-07-04 — this env re-keyed to plain `qa`; monolith released the zone |
 | **5** | Decommission monolith QA env | ✅ torn down 2026-07-04 (accelerated; cushion waived by operator) — droplet destroyed, `../qa/` deleted |
 
-Phase 1 lands the **bones** of the env. Nothing in this PR is applied yet — applying happens after Phase 1.5 (obs) lands so we don't deploy half the failure-domain story.
+Phase 1 lands the **bones** of the env. Nothing in this PR is applied yet — applying happens after Phase 1.5 (obs) lands so we don't deploy half the failure-domain story. [2026-12-06: history. The env has been applied at every release train since; the QA observability droplet was retired 2026-09-29 and observability lives on `grove-obs`.]
 
 ## What's in this directory
 
@@ -101,6 +101,8 @@ multi-hostname exposure (ADR-005), Option A does **not** stress the LE budget.
 re-up at Train #2 (Mon 2026-10-05).
 
 ## Applying
+
+**2026-12-06: the env is applied at every release train.** Bring it up with `make train-up` (or `make qa-l3-plan` then `make qa-l3-up`) and tear it down with `make train-teardown`; see `docs/RUNBOOK-release-train.md`. There are no `qa-l3-init` or `qa-l3-apply` targets in the Makefile. The text below is the original Phase 1 note.
 
 NOT YET APPLIED. The Phase 1.5 PR (next) adds the obs droplet so we don't ship half the failure-domain story. After Phase 1.5 merges:
 

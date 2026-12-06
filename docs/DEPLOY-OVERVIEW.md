@@ -1,5 +1,7 @@
 # Grove Deployment Overview
 
+> **Status 2026-12-06: large parts of this page are historical.** Production is live and SHA-pinned (see `infra/terraform/environments/production/README.md` and [`RUNBOOK-release-train.md`](./RUNBOOK-release-train.md)); it is not a stub. QA is ephemeral: `make train-up` on the Monday of a release train, `make train-teardown` on the Thursday. Nothing deploys on a push to `main`. The workflows named below (`sync-qa-on-main-push.yml`, `qa-deploy.yml`, `qa-compose-update.yml`, `caddy-prefer-prod-cert.yml`), the `environments/qa/` directory and the `make qa-ssh` / `qa-restart` / `qa-push-compose` style targets no longer exist in this repo.
+
 **TL;DR — which doc do you need?**
 
 | Want to... | Read |

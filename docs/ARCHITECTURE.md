@@ -1,5 +1,7 @@
 # Architecture
 
+> **Status 2026-12-06:** the topology and module-delivery sections below describe the LOCAL Docker Compose stack only. The deployed topology (App Platform storefronts, DO Managed Postgres, Caddy and Odoo on a small droplet at `odoo.gatheringatthegrove.com`) is in the root `README.md` under "QA / production (Level 3)". On production the modules ref is a pinned commit SHA; a push to grove-odoo-modules `main` never reaches prod (see `docs/RUNBOOK-release-train.md`).
+
 ## System Topology
 
 ```mermaid
