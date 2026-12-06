@@ -178,6 +178,13 @@ transactional domains.
   JSON must be placed by an admin into `Grove Infra/ghost_smtp_tf_json` (op
   service account is read-only on the vault).
 
+> **2026-12-06: the next paragraph is out of date.** `production/blogs.tf` now has
+> `ignore_changes = [user_data, monitoring, ssh_keys]`, so a plain or targeted apply
+> neither replaces the blogs droplet nor updates its `.env`: after such an apply
+> nothing has changed on the box. SMTP env changes reach it only through the
+> deliberate `-replace=digitalocean_droplet.blogs` procedure in
+> `RUNBOOK-blogs-reserved-ip-cutover.md` (Path A) or the in-place edit (Path B).
+
 **The step-2 `terraform apply` below is NOT a `.env` refresh in the current
 state — it is a full droplet REPLACE.** `grove-prod-blogs` has a pending replace
 (`user_data` + `monitoring` are ForceNew and already drifted; see
@@ -209,7 +216,8 @@ logins are unaffected. Flip device verification only after that is confirmed.
 1. Populate `TF_VAR_ghost_smtp` (from 1Password) and set
    `TF_VAR_ghost_staff_device_verification=true`.
 2. `terraform apply` the production `blogs` stack — **in the current state this
-   REPLACES the droplet** (see constraint above); recreates the droplet `.env`
+   REPLACES the droplet** (see constraint above; [2026-12-06: a plain apply now does
+   nothing to the droplet, use Path A or Path B]); recreates the droplet `.env`
    and restarts the Ghost containers with the live mail block.
 3. **Verify Ghost:** staff login on each instance sends a device-verification code;
    trigger a member magic link. Confirm delivery + `mg.<domain>` in the auth

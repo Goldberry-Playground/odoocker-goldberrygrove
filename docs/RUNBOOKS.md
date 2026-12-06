@@ -1,5 +1,7 @@
 # Grove Runbooks
 
+> **2026-12-06:** two limits of this page. (1) The remediation steps (`docker logs grove-<tenant>`, `make restart-odoo`, `docker-compose.override.production.yml` memory limits, acme-companion) are for the LOCAL compose stack. On prod the storefronts are App Platform apps (`doctl apps logs`), Odoo runs from `/etc/grove` on `grove-prod-odoo` (`docker compose logs odoo`), Postgres is DO Managed PG and TLS is Caddy. (2) Only the keys in the table below have a section; several `runbook_key` values in `openobserve/alerts.json` (for example `checkout-broken`, `cart-broken`, `catalog-empty`, `odoo-error-rate`) have none yet, so their Discord link lands on this page without an entry.
+
 One entry per alert key emitted by OpenObserve and routed through Keep. Each Discord notification links here via the `runbook_key` field. Keep the table in this file aligned with the `runbook_key` values in `openobserve/alerts.json`. Procedures that no alert links to are listed under [Operational runbooks](#operational-runbooks) at the end.
 
 | `runbook_key` | Severity | Source alert |

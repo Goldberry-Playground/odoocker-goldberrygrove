@@ -21,7 +21,7 @@ The plan this environment was scaffolded against (clean `main`, prod state seria
 23 and Track 2 was applied, so the shape has changed — but bare apply is still a
 stop-and-escalate for the inverse reason:
 
-- `digitalocean_droplet.blogs must be replaced` — this droplet is **live**, serving
+- **[2026-12-06: no longer planned. `blogs.tf` now carries `ignore_changes = [user_data, monitoring, ssh_keys]`, so a plan does not propose replacing the blogs droplet; it was rebuilt deliberately on 2026-08-17 and 2026-11-03. A bare apply is still forbidden for the Track 2 reasons below.]** `digitalocean_droplet.blogs must be replaced` — this droplet is **live**, serving
   all four brand blogs. Blog *content* survives (`digitalocean_volume.blogs_data`
   carries `prevent_destroy`), but a replace is a public outage, and until GOL-382
   lands a reserved IP the droplet comes back on a **new IP** that DNS must chase.
@@ -214,7 +214,7 @@ a box whose boot is unproven (GOL-385) — take it in a chosen window:
   GROVE_REVALIDATE_SECRET + Ghost content keys (all GENERAL scope, injected via
   TF_VAR from 1Password - stubs keep `plan` working pre-launch)
 - DO-native DEPLOYMENT_FAILED / DOMAIN_FAILED alerts (alert path #2)
-- **No `domain{}` blocks yet.** The four brand apexes are a one-way-door launch
+- **[2026-12-06: done. The apex cutover ran 2026-08-14 to 08-18; the `domain` blocks and Host-override rules are codified and gated by `var.apex_cutover_live_keys` (default: all four). The rest of this bullet is history.]** **No `domain{}` blocks yet.** The four brand apexes are a one-way-door launch
   cutover (GOL-116 decisions #1 CF-proxied-apex TLS pattern + #2 CEO-coordinated
   flip). Until resolved+applied, the apps serve only on their
   `*.ondigitalocean.app` ingress and the apexes keep serving Ghost. See the
@@ -244,7 +244,7 @@ perf + Odoo pool acceptable; App Platform TLS auto-renew clean; GHCR autodeploys
 reliable; durable filestore + droplet-replace test validated (GOL-93); three
 alert paths green; no unresolved incidents across the window.
 
-Still pending (GOL-116): resolve apex-cutover decisions #1/#2, add the
+[2026-12-06: no longer pending, see the apex note above.] Still pending (GOL-116): resolve apex-cutover decisions #1/#2, add the
 `domain{}` blocks + Cloudflare apex→ingress records, and coordinate the
 launch-day flip with the CEO.
 

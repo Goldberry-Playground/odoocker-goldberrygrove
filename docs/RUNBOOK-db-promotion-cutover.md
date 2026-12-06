@@ -89,8 +89,15 @@ the baseline the target is checked against.
 
 ### 3c. VERIFY — restore and let the invariant gate the cutover
 
+> **On a Level 3 target (the prod or QA Odoo droplet) the example below does not work as
+> written.** Those hosts have no `postgres` container (the compose services are caddy, odoo
+> and custom-modules-sync; the database is DO Managed Postgres), and the database is named
+> `odoo`, not `grove`. Point `PSQL` at the Managed PG connection, use `--db odoo` and the
+> filestore directory of that database name under `/mnt/odoo-filestore/filestore/`. The prod
+> cluster carries `prevent_destroy`; never `dropdb` the prod database.
+
 ```bash
-# On / against the TARGET (example: prod or QA L3 droplet)
+# On / against the TARGET (local compose shape; see the note above for L3)
 PSQL="docker compose exec -T postgres psql -U odoo" \
 scripts/promote-db.sh restore \
   --db grove \

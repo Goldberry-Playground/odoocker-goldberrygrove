@@ -382,8 +382,12 @@ The grove-odoo image bakes **no** custom modules. On the Odoo droplet, the
   `GITSYNC_REF` in `/etc/grove/.env` by cloud-init; a TF `validation` block
   rejects anything that is not a 40-char SHA, and the prod compose uses
   `${CUSTOM_MODULES_REF:?...}` so a missing pin fails `up` loud rather than
-  silently syncing `main`). A module bump = edit that variable's `default` in an
-  explicit, reviewed infra PR (rides the gated prod-rebuild path, GOL-385).
+  silently syncing `main`). A module bump is Leg B of a release train:
+  `scripts/prod-modules-promote.sh` upserts `CUSTOM_MODULES_REF` in
+  `/etc/grove/.env` on the live box, and the variable's `default` is then
+  reconciled to the live pin in a reviewed PR. Editing the default alone
+  changes nothing on the running droplet (`user_data` is in `ignore_changes`);
+  see [docs/RUNBOOK-release-train.md](docs/RUNBOOK-release-train.md).
   Never pin it to `main` (GOL-892).
 
 ```bash
@@ -467,7 +471,7 @@ docker compose cp ghost-nursery:/var/lib/ghost/content ./ghost-nursery-backup
 | Aspect | Local development | QA / Production (Level 3) |
 |--------|-------------------|---------------------------|
 | Platform | Docker Compose (OrbStack) | DO App Platform + droplets (Terraform) |
-| Frontends | Compose `frontends` profile (:3000-3003) | App Platform apps, auto-deploy from GHCR |
+| Frontends | Compose `frontends` profile (:3000-3003) | App Platform apps from GHCR images. Prod is pinned to a grove-sites commit SHA and rolls only through `promote-storefronts.yml` (no auto-deploy) |
 | Database | `postgres` container | DO Managed Postgres (private network) |
 | `APP_ENV` | `local` or `debug` | `production` |
 | `WORKERS` | `0` (single-threaded) | `2+` (multi-process) |

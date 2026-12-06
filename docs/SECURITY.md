@@ -59,6 +59,8 @@ persist across runs and can be triaged/dismissed inline.
 
 ### ZAP HIGH Alert Finding
 
+> 2026-12-06: no ZAP workflow exists in `.github/workflows/` today (the automated suite in `security-scans.yml` is Trivy and gitleaks), so this alert cannot fire. The steps are kept for when a ZAP baseline is wired again.
+
 1. Review the ZAP report artifact attached to the workflow run
    (`zap-baseline-report`).
 2. Open a GitHub Issue and label it `security:p1`.

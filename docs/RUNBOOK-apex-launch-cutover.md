@@ -1,6 +1,12 @@
 # Runbook: Brand-apex launch cutover — 4 apexes → App Platform (GOL-287 / GOL-116c)
 
-**Status:** READY, gated on CEO launch-go + a named change window. This is a
+**Status 2026-12-06: EXECUTED, historical record. Do not re-run.** All four apexes were cut
+over to App Platform between 2026-08-14 and 2026-08-18 (`apex_cutover_live_keys` default
+`["ggg", "hub", "goldberry", "nursery"]` in `production/variables.tf`; the `domain` blocks
+are codified in `production/apps.tf`). Running Step 1 or the rollback below today would
+point live storefront apexes at the blogs droplet.
+
+**Status at the time of writing:** READY, gated on CEO launch-go + a named change window. This is a
 **ONE-WAY DOOR**, coordinated across **all four businesses**. It is not a silent
 apply — the CEO schedules the window; **DevOps - Terra** executes the DNS/infra
 legs; **Engineering - Ada** verifies each apex and owns rollback triggering.

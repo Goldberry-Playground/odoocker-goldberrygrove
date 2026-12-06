@@ -24,6 +24,15 @@ data state to persist across `restart: unless-stopped` bounces. Therefore:
 **The only way to run a module's new migrations + register new fields on QA is
 an explicit `-u <module>` pass.** This runbook is that pass.
 
+> **2026-12-06: no longer the only way.** Since GOL-1009 the entrypoint runs
+> `--init=base,<mods> --update=<mods>` once at boot whenever the git-synced
+> revision has advanced, for every module in the compose `AUTO_UPGRADE_MODULES`
+> list (`odoo/entrypoint.sh`, `qa-app-platform/compose/docker-compose.qa.yml`).
+> So a restart or droplet replace after the pinned ref moves does upgrade the
+> listed modules; `scripts/module-upgrade.sh` forces that pass. Use the explicit
+> `-u` in this runbook for a module that is not in the list, or to upgrade
+> without a restart. See `RUNBOOK-module-upgrade.md`.
+
 > Example that triggered this runbook: `grove_headless` **19.0.1.14.0** (PR #51)
 > adds the `grove_guide_ready` Boolean + `website_description` gating on
 > `product.template` with migration `19.0.1.14.0`. The code git-synced to QA on

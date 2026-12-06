@@ -73,7 +73,7 @@ no admin login needed — see the scripts' headers for why XML-RPC can't do this
 Manual equivalent (operator with droplet SSH), e.g. one agent:
 
 ```bash
-set -a; . /etc/grove/.env; set +a          # or /opt/grove/.env on prod
+set -a; . /etc/grove/.env; set +a          # QA and prod both use /etc/grove (there is no /opt/grove on prod)
 cd /etc/grove
 # 1. create/ensure the user (whole roster; idempotent, additive)
 docker compose exec -T odoo \
@@ -139,7 +139,7 @@ path are gated by an interactive identity re-check we can't satisfy headlessly
 (same reason the mint script deletes by SQL):
 
 ```bash
-cd /etc/grove   # or /opt/grove on prod
+cd /etc/grove   # QA and prod both use /etc/grove
 docker compose exec -T odoo odoo shell -d "$DB_NAME" --no-http --logfile=/dev/null <<'PY'
 login = "agent-ada"                      # the compromised/offboarded identity
 u = env["res.users"].search([("login", "=", login)], limit=1)

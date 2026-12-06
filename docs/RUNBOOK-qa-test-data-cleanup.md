@@ -67,7 +67,10 @@ Reuses the **canary XML-RPC user** already provisioned in QA Odoo
 Give that user delete rights on `sale.order` / `res.partner` (and
 `product.template` only if you use `--include-canary-product`).
 
-**(a) On the QA obs droplet** — the `synthetic` container's env already has the
+**(a) On the QA obs droplet** — [2026-12-06: not available. The QA observability
+droplet was retired 2026-09-29, so this host does not exist. Use (b), or
+`make qa-test-data-cleanup` (dry run) and `make qa-test-data-cleanup-apply`.]
+Originally: the `synthetic` container's env already has the
 three vars, so no `op` needed:
 
 ```bash

@@ -1,6 +1,15 @@
 # Runbook — Nursery storefront go-live (GOL-484, revenue #1)
 
-**Status:** READY, gated on Josh (interaction `5ca1d29a`: launch-catalog choice +
+**Status 2026-12-06: EXECUTED in August 2026, historical record. Do not follow it for a
+module bump.** The nursery storefront is live and takes real orders; prod Odoo is not bare
+(`grove_headless` is installed; the pin is `custom_modules_ref` in `production/variables.tf`,
+not `8accb94`). A plain `terraform apply` in `production/` does not replace the droplet
+(`user_data` is in `ignore_changes`, `production/odoo.tf`) and a bare apply there is
+forbidden (`production/README.md`). Module bumps go through Leg B of
+[`RUNBOOK-release-train.md`](./RUNBOOK-release-train.md) (`scripts/prod-modules-promote.sh`).
+The variable is `admin_ip_cidrs` (a list), not `admin_ip_cidr`.
+
+**Status at the time of writing:** READY, gated on Josh (interaction `5ca1d29a`: launch-catalog choice +
 a ~30-min coordinated window). Board GO-LIVE approved 2026-08-07 (interaction
 `5b2c6abb`: grove-sites `nursery` + Stripe path, **live Stripe spend = YES**,
 DevOps-Terra authorized on prod creds). Owner: **DevOps - Terra**. Acceptance

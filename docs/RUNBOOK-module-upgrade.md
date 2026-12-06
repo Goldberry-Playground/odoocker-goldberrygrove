@@ -37,9 +37,15 @@ odoo --init=base,$AUTO_UPGRADE_MODULES --update=$AUTO_UPGRADE_MODULES \
      --stop-after-init --no-http --workers=0 --without-demo=all
 ```
 
-- **Opt-in** via `AUTO_UPGRADE_MODULES` (comma list; today `grove_headless,grove_support,grove_calendar,grove_schedule_f`
-  in the committed prod compose and, since the Train #6 promote on 2026-12-02,
-  on the live prod box too; plus the livechat stack on QA) in
+- **Opt-in** via `AUTO_UPGRADE_MODULES` (comma list; the **live prod box** has run
+  `grove_headless,grove_support,grove_calendar,grove_schedule_f` since the
+  Train #6 promote on 2026-12-02. Since #1072 (2026-12-04) the **committed**
+  prod compose also lists the OCA books modules
+  `account_statement_import_online`, `account_statement_import_online_stripe`
+  and `account_asset_management`; they reach the live box only through the
+  Train #7 rider in `RUNBOOK-release-train.md` ("Image addons"), so until then
+  the file and the box differ on purpose. QA lists the same plus the livechat
+  stack and, since #1071, `grove_ops`) in
   the qa (`environments/qa-app-platform/compose/docker-compose.qa.yml`) and
   production (`environments/production/compose/docker-compose.odoo.yml`) compose
   `environment:` blocks. Local / preview / testing don't set it → untouched.

@@ -254,6 +254,8 @@ Agent heartbeats keep working (they use per-run JWTs, not the board key).
 Two parts. Part A is code and needs no vault change. Part B is the vault field rename.
 
 **Part A — retire the misnamed global `stripe_test_secret_key` from prod (PR, Josh merges).**
+**Status 2026-12-06: the PR is merged (#1025, 2026-12-03).** What is left of Part A is only
+the by-hand tidy-up of the running box below.
 It held the nursery `rk_live_` key under a "test" name. `grove_headless._tenant_secret_key()`
 never reads it once any `stripe_secret_key_{tenant}` is set (per-tenant mode, live since
 2026-10-30, #969), so removing it changes no charge path. The PR drops the TF var, the
