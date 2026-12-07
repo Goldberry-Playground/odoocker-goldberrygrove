@@ -375,6 +375,22 @@ resource "digitalocean_app" "tenant" {
         }
       }
 
+      # Nursery checkout maintenance hold (GOL-4191), NURSERY ONLY. The
+      # nursery checkout routes read CHECKOUT_HOLD per request and answer 503
+      # checkout_paused before any Odoo order or Stripe session is created.
+      # Kept here on the storefront, not in Odoo, so an Odoo restart / -u
+      # during the company-3 detach window cannot reset it. Omitted when
+      # var.nursery_checkout_hold is false: that is the normal state and the
+      # "flag OFF" step. docs/RUNBOOK-nursery-checkout-hold.md.
+      dynamic "env" {
+        for_each = each.key == "nursery" && var.nursery_checkout_hold ? [1] : []
+        content {
+          key   = "CHECKOUT_HOLD"
+          value = "1"
+          scope = "RUN_TIME"
+        }
+      }
+
       # Shared Valkey data cache (GOL-3907, valkey.tf). Only for tenants in
       # var.storefront_cache_apps; the namespace is the tenant key so the
       # four apps never read each other's entries. VALKEY_URL carries the

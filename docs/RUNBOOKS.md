@@ -333,6 +333,7 @@ Procedures that are not tied to an alert key. Each one is a standalone `docs/RUN
 ### Payments, email and webhooks
 
 - [RUNBOOK-checkout-stripe-guardrails.md](RUNBOOK-checkout-stripe-guardrails.md): Checkout / Stripe / secrets — guardrails & best practices
+- [RUNBOOK-nursery-checkout-hold.md](RUNBOOK-nursery-checkout-hold.md): Nursery checkout maintenance hold, `CHECKOUT_HOLD` on the nursery app (GOL-4191 / company-3 books window)
 - [RUNBOOK-mailgun-transactional-email.md](RUNBOOK-mailgun-transactional-email.md): Mailgun SMTP transactional email (GOL-248)
 - [RUNBOOK-publish-webhook-secrets.md](RUNBOOK-publish-webhook-secrets.md): QA publish-webhook HMAC secrets
 
