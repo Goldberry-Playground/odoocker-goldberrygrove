@@ -545,6 +545,63 @@ exact `cp` + `docker compose up -d --force-recreate --no-deps odoo` that undoes
 the run. Removing `grove_calendar` from the list does not uninstall the module;
 that is a separate, data-destroying Odoo action.
 
+## Gate: nursery detach, checkout hold and books (Train #7, GOL-4185 / GOL-4191)
+
+Train #7 (freeze Fri 2026-12-11, QA Mon 12-14, promote Wed 12-16, teardown Thu
+12-17) carries `grove_schedule_f` 19.0.1.1.x. Its 19.0.1.1.0 post-migrate
+detaches At The Grove Nursery from the farm (nursery only; woodworking stays a
+branch) and it runs **inside Leg B**, because `grove_schedule_f` is already in
+prod `AUTO_UPGRADE_MODULES`. Between that detach and the nursery books
+bootstrap a nursery Stripe payment can be captured and fail to post in Odoo.
+The steps below bracket Leg B for this train only. The authorities are
+`RUNBOOK-nursery-checkout-hold.md` (hold ON / verify / drain / OFF, and the
+Cloudflare fallback) and grove-odoo-modules `docs/books-runbook.md` (the
+`setup_books.py` runs); this section only fixes the order.
+
+1. **Farm books, any time before promote day.** `setup_books.py --company farm`
+   does not need the detach (books runbook section 2). Dry-run first.
+2. **Riders, before Leg B** (same point as the other compose edits above):
+   the three image addons under "Image addons (Train #7, GOL-4179)", and
+   `grove_ops` if the go/no-go puts it on this train:
+
+   ```bash
+   # read-only report first
+   MODULE=grove_ops REQUIRE_ADDONS="hr_timesheet_sheet project_milestone_status project_timeline project_task_code project_task_pull_request project_hr_expense_analytic account_budget_oca"      scripts/prod-auto-upgrade-add.sh
+   # then, with the gom sha being promoted
+   MODULE=grove_ops REQUIRE_ADDONS="hr_timesheet_sheet project_milestone_status project_timeline project_task_code project_task_pull_request project_hr_expense_analytic account_budget_oca"      NO_RECREATE=1 TARGET_REF=<gom 40-char sha> scripts/prod-auto-upgrade-add.sh --apply
+   ```
+
+   `REQUIRE_ADDONS` is the OCA part of `grove_ops/__manifest__.py` `depends`
+   at gom `main`; all seven are in `odoo/third-party-addons.txt`. The script
+   refuses if the running prod image lacks any of them (then the image step
+   below has to run first). `grove_ops` is in the QA compose
+   `AUTO_UPGRADE_MODULES` but **not** in
+   `infra/terraform/environments/production/compose/docker-compose.odoo.yml`
+   as of 2026-12-11, and the live prod compose is a hand copy, so without this
+   rider Leg B does not install it. Drop `NO_RECREATE=1` on whichever rider
+   runs last unless another step recreates odoo right after.
+3. **Hold ON before Leg B.** The storefront gate (grove-sites#1336) is not in
+   the Train #6 prod image `2bd9dd43`, so under the normal order (Leg B then
+   Leg A) `CHECKOUT_HOLD` does nothing when the detach runs. Use the order the
+   go/no-go recorded on the Train #7 manifest: either Leg A first, then flag
+   ON, verify curls and drain open Stripe sessions, then Leg B; or the normal
+   order with the Cloudflare WAF rule in place before Leg B.
+4. **Leg B.** Then confirm nursery `parent_id` is NULL.
+5. **Nursery books, hold still ON.** `setup_books.py --company nursery`
+   (dry-run first). It provisions the nursery's own technical accounts,
+   journals and WV taxes and re-points the nursery Stripe provider to the
+   nursery `STRP` journal.
+6. **Hold OFF** only after step 5 is clean. Do not run `promote-storefronts.yml`
+   or any other nursery-app apply while the hold is ON: those use `main`,
+   where `nursery_checkout_hold` is `false`.
+
+**Valkey on Leg A.** `storefront_cache_apps` on `main` now defaults to all four
+storefronts (#1079). The default before #1079 was goldberry and nursery, which is what the Train #6
+promote and the step-2 targeted apply left on prod (not re-read from the live
+apps for this note); the Train #7 `promote-storefronts.yml` run applies `main`, so ggg and hub
+get `VALKEY_URL` + `GROVE_CACHE_NAMESPACE` at that promote. Rollback is
+removing the app from the set (the variable's description has the detail).
+
 ## Odoo image step (Train #6, GOL-3939)
 
 > **Done at Train #6 (2026-12-02).** Prod runs
