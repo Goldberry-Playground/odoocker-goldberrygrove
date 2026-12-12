@@ -81,7 +81,7 @@ hiding it:
 cp -r infra/terraform/environments/production /tmp/prod-verify && cd /tmp/prod-verify
 # remove the two ignore_changes lines from the blogs lifecycle block, then:
 op run --env-file=.env.op -- /tmp/tfbin110/terraform plan \
-  -var 'admin_ip_cidr=...' -var 'droplet_image=...'   # see docs/... prod plan recipe
+  -var 'admin_ip_cidrs=["..."]' -var 'droplet_image=...'   # see docs/... prod plan recipe
 ```
 
 **Pass criteria:**

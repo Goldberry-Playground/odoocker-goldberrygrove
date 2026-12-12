@@ -59,7 +59,7 @@ GRANT ALL ON SCHEMA public TO odoo;  -- explicit, belt-and-suspenders
 ```
 
 **Apply-host prerequisites** (Grove applies are manual + gated, run from the
-operator machine whose /32 is in `var.admin_ip_cidr`):
+operator machine whose /32 is in `var.admin_ip_cidrs`):
 
 - `psql` (`postgresql-client`) on `PATH` — the provisioner fails loud with a
   clear message if it is missing, *before* attempting the grant.

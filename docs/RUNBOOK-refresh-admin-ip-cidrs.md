@@ -8,7 +8,7 @@
 You (or the CEO) can no longer `ssh`/`scp` to a Grove droplet and the failure is a **connection timeout on port 22** (not `Permission denied`). That means the source address is not in the firewall allowlist — almost always because a home/office ISP rotated the public IP. Symptoms:
 
 - `ssh -v root@<droplet>` hangs at `Connecting to <ip> port 22` then times out.
-- Affected hosts share one allowlist, so it fails on **all** of them at once: `grove-prod-odoo`, `grove-prod-blogs`, `grove-obs`, `grove-qa-l3-odoo`. (`grove-qa-l3-obs` was in this list until it was retired on 2026-09-29 under ADR-010 — it no longer exists, so do not go hunting for it. `grove-qa-l3-odoo` only exists inside a release-train window, so outside one the list is the three prod/obs hosts.)
+- Affected hosts share one allowlist, so it fails on **all** of them at once: `grove-prod-odoo`, `grove-prod-blogs`, `grove-obs`, `agenticos-droplet` (fenced by `grove-agent-plane-fw` since 2026-10-15), `grove-qa-l3-odoo`. (`grove-qa-l3-obs` was in this list until it was retired on 2026-09-29 under ADR-010 — it no longer exists, so do not go hunting for it. `grove-qa-l3-odoo` only exists inside a release-train window, so outside one the list is the other four hosts.) If it fails on only some of them, the firewalls have drifted apart: an append that was applied to one firewall and not the others, or a hand-added rule on one.
 
 > **Not this runbook:** if you get `Permission denied (publickey)` you *reached* sshd — the allowlist is fine and it's a key problem. See "The key/hostname trap" below.
 
@@ -41,10 +41,10 @@ If you're locked out *right now* and can't wait for a PR + apply, add an **addit
 Edit **all three** env `variables.tf` files. **Append** to the list default — do **not** replace the existing entries blind (a second operator may depend on one):
 
 ```hcl
-# before
-default = ["74.47.41.38/32", "173.84.140.152/32"]
+# before (illustrative; read the real list from the file)
+default = ["<existing-1>/32", "<existing-2>/32"]
 # after — append the new address
-default = ["74.47.41.38/32", "173.84.140.152/32", "<new>/32"]
+default = ["<existing-1>/32", "<existing-2>/32", "<new>/32"]
 ```
 
 Keep prod, QA and observability in step so the same machine reaches all of them. Open a PR.
@@ -53,11 +53,15 @@ Keep prod, QA and observability in step so the same machine reaches all of them.
 
 The `Prod plan must not destroy or replace a live resource` check (prod-plan-guard) **must be green** on the PR. Appending to an existing list default converges the firewall **in place**; that green check is the proof. If it's red, the change would destroy/replace a live firewall — stop and investigate before merging.
 
-`Terraform fmt + validate` must also pass on both envs.
+`Terraform fmt + validate` must also pass on all three envs.
 
 ### 5. Merge, then apply
 
-Merge the PR. The codified list is not live until `terraform apply` runs against the environment (prod apply is board/CEO-gated — see GOL-1844). **Apply before the next `promote-storefronts.yml` run**, or that pipeline's apply will strip any hand-added stopgap rule from step 2 and re-lock you.
+Merge the PR. The codified list is not live until `terraform apply` runs against the environment (prod apply is board/CEO-gated — see GOL-1844). Apply **every** firewall that uses the list, not only the one you are locked out of: in `production` that is the Odoo, blogs and agent-plane firewalls and the managed-Postgres trusted sources; `observability` has its own. A hand-added stopgap rule from step 2 survives only until the next apply that includes that firewall.
+
+> `promote-storefronts.yml` does **not** touch these firewalls. Its apply is `-target`ed to the storefront and consult apps only, so it neither applies a newly codified address nor strips a hand-added one. An untargeted prod apply, or a targeted apply of the firewall itself, does.
+
+**QA:** the QA droplet and its firewall are created at each train-up from the `qa-app-platform` default. If your current address is not in that list before `make train-up`, the new QA box will refuse your SSH.
 
 ### 6. Verify the applied firewall matches the code
 
