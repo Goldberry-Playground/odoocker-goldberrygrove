@@ -124,7 +124,10 @@ Do the GOL-4185 / GOL-4021 steps from the books runbook (grove-odoo-modules
 - `-u grove_schedule_f`
 - check that nursery `parent_id` IS NULL
 - `setup_books.py --company nursery`
-- re-point the nursery Stripe provider to the company-3 journal
+- re-point the nursery Stripe provider and its payment method line to the company-3
+  journal and account. `setup_books.py` does both, but only while the provider's state is
+  `enabled`; a disabled provider is skipped without an error. See step 5 of the Train #7
+  gate in `RUNBOOK-release-train.md`
 - a nursery test order posts clean: payment on a company-3 journal, tax not zero
 
 The test order needs checkout. Run it from QA's rehearsal, or turn the hold off

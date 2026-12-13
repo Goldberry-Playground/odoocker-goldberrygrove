@@ -589,8 +589,21 @@ Cloudflare fallback) and grove-odoo-modules `docs/books-runbook.md` (the
 4. **Leg B.** Then confirm nursery `parent_id` is NULL.
 5. **Nursery books, hold still ON.** `setup_books.py --company nursery`
    (dry-run first). It provisions the nursery's own technical accounts,
-   journals and WV taxes and re-points the nursery Stripe provider to the
-   nursery `STRP` journal.
+   journals and WV taxes, re-points the nursery Stripe provider to the
+   nursery `STRP` journal, and moves that provider's payment method line off
+   the farm's Outstanding Receipts account (gom#473, gom#475).
+
+   **Check the provider state first.** The script re-points only Stripe
+   providers in state `enabled`. If provider 24 was disabled for the window
+   (the order agreed on GOL-4185), the script skips it without an error, and
+   the payment method line is skipped with it because it is still on the farm
+   journal. The output then shows no `REPOINT provider 24` line and
+   `nothing to repoint` for the payment lines. A provider in `test` state is
+   skipped the same way, which matters for the QA rehearsal. Unless the script
+   has changed by then: after the bootstrap, set the provider to `enabled` and
+   run `setup_books.py --company nursery` again straight away (it is safe to
+   repeat). Go on only when the output has shown both `REPOINT provider 24`
+   and `REPOINT payment line` (or `CLEAR payment line`).
 6. **Hold OFF** only after step 5 is clean. Do not run `promote-storefronts.yml`
    or any other nursery-app apply while the hold is ON: those use `main`,
    where `nursery_checkout_hold` is `false`.

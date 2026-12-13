@@ -9,10 +9,13 @@ how to manage allowlists, and how to run scans locally.
 
 | Job | Tool | Triggers | Failure Threshold | Findings Surface |
 |-----|------|----------|-------------------|-----------------|
-| `trivy-fs` | [Trivy](https://github.com/aquasecurity/trivy) filesystem scan | PR, push to `main`, manual | HIGH or CRITICAL CVE | GitHub Security → Code Scanning |
-| `trivy-image` (×3) | Trivy image scan (odoo, postgres, pgadmin) | PR, push to `main`, manual | HIGH or CRITICAL CVE | GitHub Security → Code Scanning |
-| `gitleaks` | [gitleaks](https://github.com/gitleaks/gitleaks) full-history scan | PR, push to `main`, manual | Any secret match | GitHub Actions check log |
-| `zap-baseline` | [OWASP ZAP](https://www.zaproxy.org/) baseline passive scan | After `Sandbox Deploy` succeeds | HIGH ZAP alert | GitHub Issues comment + Slack |
+| `trivy-fs` | [Trivy](https://github.com/aquasecurity/trivy) filesystem scan | PR, push to `main`, weekly (Mon 06:00 UTC), manual | HIGH or CRITICAL CVE | GitHub Security → Code Scanning |
+| `trivy-image` (×3) | Trivy image scan (odoo, postgres, pgadmin) | Push to `main`, weekly (Mon 06:00 UTC), manual. **Not on PRs**: the job is skipped on `pull_request` | HIGH or CRITICAL CVE | GitHub Security → Code Scanning |
+| `gitleaks` | [gitleaks](https://github.com/gitleaks/gitleaks) full-history scan | PR, push to `main`, weekly (Mon 06:00 UTC), manual | Any secret match | GitHub Actions check log, GitHub Security → Code Scanning |
+
+All three jobs are in `.github/workflows/security-scans.yml`. There is no automated
+OWASP ZAP scan: no `zap-baseline` workflow exists, only `.zap/baseline.conf` and the
+local command [below](#owasp-zap--baseline-scan).
 
 SARIF results from Trivy jobs are uploaded to the
 [GitHub Security tab → Code Scanning](../../security/code-scanning) where they
@@ -33,7 +36,9 @@ persist across runs and can be triaged/dismissed inline.
 5. If a CVE is unfixable upstream (no patched version available), add a
    `.trivyignore` entry with the CVE ID and a brief justification comment.
    Re-evaluate every 30 days.
-6. Commit the fix, open a PR — the scan will re-run and clear the finding.
+6. Commit the fix and open a PR. `trivy-fs` re-runs on the PR; `trivy-image` re-runs
+   only after the merge to `main`, so check an image fix locally first or dispatch the
+   workflow on your branch.
 
 ### gitleaks Secret Finding
 
@@ -143,8 +148,7 @@ docker run --rm -t owasp/zap2docker-stable zap-baseline.py \
   -I
 ```
 
-The `-I` flag treats WARN-level rules as informational (non-blocking), matching
-the CI behaviour. Remove `-I` for a stricter local run.
+The `-I` flag treats WARN-level rules as informational (non-blocking). Remove `-I` for a stricter local run.
 
 ---
 
@@ -153,6 +157,6 @@ the CI behaviour. Remove `-I` for a stricter local run.
 | Secret | Used by | Purpose |
 |--------|---------|---------|
 | `GITHUB_TOKEN` | All workflows | Built-in; no setup needed |
-| `SLACK_SECURITY_WEBHOOK_URL` | `zap-baseline.yml` | Post HIGH alert notifications to security Slack channel |
 
-Add secrets in: **Repository Settings → Secrets and variables → Actions**.
+No scan needs a secret of its own. (`SLACK_SECURITY_WEBHOOK_URL` was for the ZAP
+workflow, which does not exist.) Add secrets, if one is ever needed, in: **Repository Settings → Secrets and variables → Actions**.

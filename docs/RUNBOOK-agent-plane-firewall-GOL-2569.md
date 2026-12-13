@@ -94,7 +94,8 @@ grep -A12 'variable "admin_ip_cidrs"' \
   infra/terraform/environments/production/variables.tf | grep -E '^\s+"'
 ```
 
-Codified today: `173.84.140.152/32`, `74.47.41.38/32`.
+That output is the codified list (it changes as operator addresses rotate, so it is not
+repeated here).
 
 If your current address is **not** in that list, **stop**: append it to
 `var.admin_ip_cidrs` in a PR first (GOL-1842 — add, never replace). An

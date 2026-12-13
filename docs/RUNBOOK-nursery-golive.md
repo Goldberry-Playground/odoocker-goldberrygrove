@@ -74,7 +74,7 @@ Two ways to trigger it — pick one:
   `infra/terraform/environments/production/`. The new cloud-init carries
   `custom_modules_ref=8accb94`; git-sync checks it out and the entrypoint runs
   the fresh init on first boot. Apply from the operator machine whose /32 is in
-  `var.admin_ip_cidr` (managed-PG grants + firewall already permit it — see
+  `var.admin_ip_cidrs` (managed-PG grants + firewall already permit it — see
   `docs/RUNBOOK-managed-pg-odoo-bootstrap.md`; both fresh-cluster gotchas are
   already codified and the cluster persists across replaces, so a replaced
   droplet boots clean).

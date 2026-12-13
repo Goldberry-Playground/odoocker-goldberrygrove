@@ -117,7 +117,7 @@ proposes a replace.
 
 **Consequence:** prod is not currently reproducible from code, and the only
 inputs that can still be recovered have been — `admin_ip_cidrs`
-(`["74.47.41.38/32"]`, read back out of the live firewall's port-22 rule), `region`,
+(first read back out of the live firewall's port-22 rule; the current list is the default in `variables.tf`), `region`,
 and `blogs_droplet_size` are now codified defaults. The single genuinely
 unrecoverable input is `healthchecks_ping_url`, which exists only inside the
 hashed `user_data`.
