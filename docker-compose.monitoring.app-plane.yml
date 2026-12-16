@@ -160,3 +160,39 @@ services:
       SYNTHETIC_MONITOR_PORT_POSTGRES_TCP: ${SYNTHETIC_MONITOR_PORT_POSTGRES_TCP:-}
     networks:
       - grove
+
+  # ── cost-bridge + do-metrics-bridge — DO billing / App Platform USE ───────
+  # Same images as docker-compose.monitoring.yml, shipping cross-plane to
+  # grove-obs (no local openobserve to depend on). INERT until the monitoring
+  # DO token lands (GOL-3802 C1-C3): both default *_ENABLED=false and no-op
+  # without DO_API_TOKEN. Build contexts resolve from the repo root, where
+  # `make monitoring-up MONITORING_COMPOSE=<this file>` runs. See cost/README.md
+  # and do-metrics/README.md.
+  cost-bridge:
+    build:
+      context: ./cost
+    restart: unless-stopped
+    environment:
+      COST_BRIDGE_ENABLED: ${COST_BRIDGE_ENABLED:-false}
+      DO_API_TOKEN: ${DO_API_TOKEN:-}
+      COST_ENV: ${COST_ENV:-qa}
+      OPENOBSERVE_OTLP_METRICS_URL: ${OPENOBSERVE_OTLP_METRICS_URL}
+      OPENOBSERVE_ROOT_EMAIL: ${OPENOBSERVE_ROOT_EMAIL}
+      OPENOBSERVE_ROOT_PASSWORD: ${OPENOBSERVE_ROOT_PASSWORD}
+    networks:
+      - grove
+
+  do-metrics-bridge:
+    build:
+      context: ./do-metrics
+    restart: unless-stopped
+    environment:
+      DO_METRICS_ENABLED: ${DO_METRICS_ENABLED:-false}
+      DO_API_TOKEN: ${DO_API_TOKEN:-}
+      COST_ENV: ${COST_ENV:-qa}
+      DO_METRICS_LOOKBACK_SECONDS: ${DO_METRICS_LOOKBACK_SECONDS:-600}
+      OPENOBSERVE_OTLP_METRICS_URL: ${OPENOBSERVE_OTLP_METRICS_URL}
+      OPENOBSERVE_ROOT_EMAIL: ${OPENOBSERVE_ROOT_EMAIL}
+      OPENOBSERVE_ROOT_PASSWORD: ${OPENOBSERVE_ROOT_PASSWORD}
+    networks:
+      - grove
