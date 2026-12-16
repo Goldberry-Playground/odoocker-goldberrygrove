@@ -181,10 +181,9 @@ step writes `AGENT_PLANE_CI_*` to `$GITHUB_ENV` only *after* the rule POST and
 the settle wait, so a cancel between those two moments leaves one /32 behind
 until the 5-rule canary or a manual prune.
 
-## Pre-existing oddity (not changed here)
+## Deploy directory
 
-`provision-ceo-odoo-login.yml` SSHes to **prod** but `cd`s to `/etc/grove`
-and runs a bare `docker compose exec`, while the other two prod legs use
-`/opt/grove` with the `grove` + `production` override files. One of those is
-wrong for the current prod layout; it is orthogonal to the fence and left
-as-is — verify on the first live dispatch.
+All three provision workflows use `/etc/grove` with its single
+`docker-compose.yml`, the only layout on the prod and QA droplets. Two of them
+pointed at `/opt/grove` with override files until 2026-12-16, which does not
+exist there, so their prod leg could not have run.
