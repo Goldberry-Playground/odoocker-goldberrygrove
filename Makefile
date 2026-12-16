@@ -362,6 +362,16 @@ qa-test-data-cleanup-apply:
 stripe-tax-gate:
 	bash scripts/stripe-tax-gate.sh $(ARGS)
 
+# ── Nursery books gate (GOL-4185 / GOL-4247) ─────────────────────────────────
+# Proves setup_books.py --company nursery on a neutralised PROD CLONE: order
+# totals, taxes, Stripe routing, and a pay-link payment booked to the nursery.
+# QA cannot prove this (no Stripe provider in Odoo, no nursery accounts).
+#   make books-gate ARGS="--books-ref <40-char gom sha>"   (add --apply for the real run)
+## books-gate: prove the nursery books bootstrap on a prod clone (plan only unless ARGS has --apply)
+.PHONY: books-gate
+books-gate:
+	@bash scripts/books-gate.sh $(ARGS)
+
 # ── Monitoring / synthetics (GOL-2325) ───────────────────────────────────────
 # Config-as-code bring-up for the observability stack + Tier-1 synthetic runner.
 # `monitoring-up` depends on `monitoring-setup` so the runner is NEVER started
