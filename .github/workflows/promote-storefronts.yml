@@ -220,6 +220,9 @@ jobs:
           # (blog.* Content API 401) to all 4 storefront apps. Field must exist
           # on the odoocker item BEFORE this merges or the op load step fails.
           GHOST_CONTENT_KEYS_TF_JSON: op://Grove Prod/odoocker/GHOST_CONTENT_KEYS_TF_JSON
+          # Nursery browser-tracking token (GOL-2331). Field must exist on the
+          # odoocker item BEFORE this merges or the op load step fails.
+          OO_RUM_CLIENT_TOKEN:      op://Grove Prod/odoocker/OO_RUM_CLIENT_TOKEN
         with:
           export-env: true
 
@@ -300,6 +303,7 @@ jobs:
             echo "TF_VAR_discord_orders_webhook_url=$DISCORD_ORDERS_WEBHOOK_URL"
             echo "TF_VAR_odoo_api_keys=$ODOO_API_KEYS_TF_JSON"
             echo "TF_VAR_ghost_content_keys=$GHOST_CONTENT_KEYS_TF_JSON"
+            echo "TF_VAR_oo_rum_client_token=$OO_RUM_CLIENT_TOKEN"
           } >> "$GITHUB_ENV"
 
       # The three grove_assets_* variables ARE app-spec-relevant here: the

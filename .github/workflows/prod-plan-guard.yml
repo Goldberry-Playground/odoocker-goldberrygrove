@@ -195,6 +195,9 @@ jobs:
           # (blog.* Content API 401) to all 4 storefront apps. Field must exist
           # on the odoocker item BEFORE this merges or the op load step fails.
           GHOST_CONTENT_KEYS_TF_JSON: op://Grove Prod/odoocker/GHOST_CONTENT_KEYS_TF_JSON
+          # Nursery browser-tracking token (GOL-2331). Field must exist on the
+          # odoocker item BEFORE this merges or the op load step fails.
+          OO_RUM_CLIENT_TOKEN:      op://Grove Prod/odoocker/OO_RUM_CLIENT_TOKEN
         with:
           export-env: true
 
@@ -248,6 +251,7 @@ jobs:
             # REQUIRED (no default since 2026-10-19), so an unmapped one fails the plan.
             echo "TF_VAR_odoo_api_keys=$ODOO_API_KEYS_TF_JSON"
             echo "TF_VAR_ghost_content_keys=$GHOST_CONTENT_KEYS_TF_JSON"
+            echo "TF_VAR_oo_rum_client_token=$OO_RUM_CLIENT_TOKEN"
             # GOL-1122 grove_assets_* : required (no defaults, deliberately -- a bare
             # apply must not ship a placeholder credential to prod). This guard only
             # ever runs `terraform plan` and never applies, and these three feed App
