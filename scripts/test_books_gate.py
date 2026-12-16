@@ -216,6 +216,12 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.run_gate(after=moved), bg.FAIL)
         self.assertEqual(self.run_gate(after=snap(**{**CLEAN, "foreign": True})), bg.FAIL)
 
+    def test_payment_never_uses_an_order_with_a_leftover_foreign_tax(self):
+        after = snap(**CLEAN)
+        after["foreign"] = [after["lines"][0]]  # order 1 still has one
+        self.assertEqual(self.run_gate(after=after), bg.FAIL)
+        self.assertEqual(self.calls[-1], ("pay", {2}))
+
     def test_second_run_is_inconclusive(self):
         self.assertEqual(self.run_gate(start=snap(**CLEAN)), bg.INCONCLUSIVE)
 

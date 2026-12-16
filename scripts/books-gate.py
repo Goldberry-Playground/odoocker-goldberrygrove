@@ -401,7 +401,10 @@ class Runner:
         ]
         if code or routing:
             return checks + [check("pay-link payment", FAIL, "not attempted: the books run is not clean")]
-        rebound = {m2o(ln["order_id"]) for ln in before["foreign"]}
+        # Only an order the script finished: one still holding a foreign tax would fail the invoice
+        # for a reason the tax check has already reported.
+        unfinished = {m2o(ln["order_id"]) for ln in after["foreign"]}
+        rebound = {m2o(ln["order_id"]) for ln in before["foreign"]} - unfinished
         try:
             return checks + self.pay(rebound, after)
         except (GateError, stg.RpcError, OSError, ValueError, KeyError) as exc:
