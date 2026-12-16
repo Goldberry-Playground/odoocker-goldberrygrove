@@ -2136,18 +2136,9 @@
       "stream_name": "_rumdata",
       "is_real_time": false,
       "query_condition": {
-        "type": "custom",
-        "conditions": {
-          "or": [
-            {
-              "column": "value",
-              "operator": ">",
-              "value": "2500",
-              "ignore_case": false
-            }
-          ]
-        },
-        "sql": null,
+        "type": "sql",
+        "conditions": null,
+        "sql": "SELECT service, visits, p75 FROM (SELECT service, count(*) AS visits, approx_percentile_cont(CAST(context_value AS DOUBLE), 0.75) AS p75 FROM \"_rumdata\" WHERE type = 'action' AND action_target_name = 'web_vitals' AND context_metric = 'LCP' GROUP BY service) t WHERE visits >= 20 AND p75 > 2500",
         "promql": null,
         "promql_condition": null,
         "aggregation": null,
@@ -2174,7 +2165,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RUM — real-user LCP p75 >2.5s over 30m. Largest Contentful Paint is slow; check hero/image payloads + Odoo BFF latency. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='LCP') > 2500 over 30m (per tenant)]  [note: Real User Monitoring from @grove/analytics (grove-sites). web_vitals events are emitted to OpenObserve RUM via addAction with {metric, value, rating}. CLS value is scaled ×1000. Stream/field names pending live validation on first real RUM traffic.]",
+      "description": "RUM — real-user LCP p75 >2.5s over 30m. Largest Contentful Paint is slow; check hero/image payloads + Odoo BFF latency. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='LCP') > 2500 over 30m (per tenant)]  [note: Real User Monitoring from @grove/analytics (grove-sites). web_vitals events are emitted to OpenObserve RUM via addAction with {metric, value, rating}. CLS value is scaled ×1000.] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -2184,18 +2175,9 @@
       "stream_name": "_rumdata",
       "is_real_time": false,
       "query_condition": {
-        "type": "custom",
-        "conditions": {
-          "or": [
-            {
-              "column": "value",
-              "operator": ">",
-              "value": "200",
-              "ignore_case": false
-            }
-          ]
-        },
-        "sql": null,
+        "type": "sql",
+        "conditions": null,
+        "sql": "SELECT service, visits, p75 FROM (SELECT service, count(*) AS visits, approx_percentile_cont(CAST(context_value AS DOUBLE), 0.75) AS p75 FROM \"_rumdata\" WHERE type = 'action' AND action_target_name = 'web_vitals' AND context_metric = 'INP' GROUP BY service) t WHERE visits >= 20 AND p75 > 200",
         "promql": null,
         "promql_condition": null,
         "aggregation": null,
@@ -2222,7 +2204,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RUM — real-user INP p75 >200ms over 30m. Interaction latency is poor; check hydration cost + heavy client-side handlers. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='INP') > 200 over 30m (per tenant)]",
+      "description": "RUM — real-user INP p75 >200ms over 30m. Interaction latency is poor; check hydration cost + heavy client-side handlers. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='INP') > 200 over 30m (per tenant)] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -2232,18 +2214,9 @@
       "stream_name": "_rumdata",
       "is_real_time": false,
       "query_condition": {
-        "type": "custom",
-        "conditions": {
-          "or": [
-            {
-              "column": "value",
-              "operator": ">",
-              "value": "100",
-              "ignore_case": false
-            }
-          ]
-        },
-        "sql": null,
+        "type": "sql",
+        "conditions": null,
+        "sql": "SELECT service, visits, p75 FROM (SELECT service, count(*) AS visits, approx_percentile_cont(CAST(context_value AS DOUBLE), 0.75) AS p75 FROM \"_rumdata\" WHERE type = 'action' AND action_target_name = 'web_vitals' AND context_metric = 'CLS' GROUP BY service) t WHERE visits >= 20 AND p75 > 100",
         "promql": null,
         "promql_condition": null,
         "aggregation": null,
@@ -2270,7 +2243,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RUM — real-user CLS p75 >0.1 over 30m. Layout shift is high; check images/embeds/fonts without reserved space. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='CLS') > 100 over 30m (per tenant) — value is scaled ×1000, so 100 == CLS 0.1]",
+      "description": "RUM — real-user CLS p75 >0.1 over 30m. Layout shift is high; check images/embeds/fonts without reserved space. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='CLS') > 100 over 30m (per tenant) — value is scaled ×1000, so 100 == CLS 0.1] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -2280,18 +2253,9 @@
       "stream_name": "_rumdata",
       "is_real_time": false,
       "query_condition": {
-        "type": "custom",
-        "conditions": {
-          "or": [
-            {
-              "column": "event",
-              "operator": ">=",
-              "value": "5",
-              "ignore_case": false
-            }
-          ]
-        },
-        "sql": null,
+        "type": "sql",
+        "conditions": null,
+        "sql": "SELECT service, started, completed FROM (SELECT service, sum(CASE WHEN action_target_name = 'begin_checkout' THEN 1 ELSE 0 END) AS started, sum(CASE WHEN action_target_name = 'purchase' THEN 1 ELSE 0 END) AS completed FROM \"_rumdata\" WHERE type = 'action' AND action_target_name IN ('begin_checkout', 'purchase') GROUP BY service) t WHERE started >= 5 AND completed = 0",
         "promql": null,
         "promql_condition": null,
         "aggregation": null,
@@ -2301,7 +2265,7 @@
       "trigger_condition": {
         "period": 60,
         "operator": ">=",
-        "threshold": 5,
+        "threshold": 1,
         "frequency": 60,
         "cron": "",
         "frequency_type": "minutes",
@@ -2318,7 +2282,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RUM — real users reaching checkout but 0 completed purchases in 1h (≥5 begin_checkout, 0 purchase). The money path may be broken for real traffic — cross-check synthetic-checkout-critical. Runbook: docs/RUNBOOKS.md#checkout-broken  [intent: count(begin_checkout) >= 5 AND count(purchase) == 0 over 1h (any tenant)]  [note: Funnel drop from real-user events (begin_checkout → purchase, order_id_hash only — no PII). The real-traffic complement to the synthetic checkout-canary. The ≥5 floor avoids low-traffic false positives; tune once baseline volume is known.]",
+      "description": "RUM — real users reaching checkout but 0 completed purchases in 1h (≥5 begin_checkout, 0 purchase). The money path may be broken for real traffic — cross-check synthetic-checkout-critical. Runbook: docs/RUNBOOKS.md#checkout-broken  [intent: count(begin_checkout) >= 5 AND count(purchase) == 0 over 1h (any tenant)]  [note: Funnel drop from real-user events (begin_checkout → purchase, order_id_hash only — no PII). The real-traffic complement to the synthetic checkout-canary. The ≥5 floor avoids low-traffic false positives; tune once baseline volume is known.] [12-16: was a row rule on an `event` column that does not exist, so every run errored. The event name is action_target_name. Judged per tenant; one row = condition met. By clock hour, 09-19..11-05 traffic fires it 6 times.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
       "enabled": true,
       "tz_offset": 0
     }

@@ -106,9 +106,11 @@ Set per app, then rebuild/redeploy the frontends:
 - Server tracing (`@grove/otel`): `OTEL_SERVICE_NAME=grove-<tenant>`,
   `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=https://<oo>/api/default/v1/traces`,
   `OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic <b64(email:password)>` (server-side only).
-- Client RUM (`@grove/analytics`): `NEXT_PUBLIC_RUM_ENABLED=true`, the
-  `NEXT_PUBLIC_OO_RUM_*` client token/site, and `NEXT_PUBLIC_PLAUSIBLE_HOST` +
-  `NEXT_PUBLIC_PLAUSIBLE_DOMAIN`.
+- Client RUM (`@grove/analytics`): **runtime** env on the App Platform app since
+  grove-sites#1189 (live on prod from 2026-11-05), not `NEXT_PUBLIC_*` build args:
+  `RUM_ENABLED=true`, `RUM_ENV`, `TENANT_ID` (names the service `grove-<tenant>`),
+  `OO_RUM_SITE`, `OO_RUM_CLIENT_TOKEN`, plus `PLAUSIBLE_HOST` + `PLAUSIBLE_DOMAIN`.
+  As of 2026-12-16 none are set on prod, so RUM is off on every storefront.
 
 ---
 
@@ -151,7 +153,7 @@ change, don't casually recreate.
        step run it) to POST monitors + the 37 alerts + dashboards.
 8. [ ] In Plausible: register a site per tenant domain, wire the Caddy route
        `plausible.<domain>` → `plausible:8000`.
-9. [ ] Flip the frontends on: `NEXT_PUBLIC_RUM_ENABLED=true` + the `OTEL_*` server
+9. [ ] Flip the frontends on: `RUM_ENABLED=true` (runtime env) + the `OTEL_*` server
        vars + the OpenObserve RUM client token; redeploy.
 10. [ ] Smoke test: kill a canary container and confirm a Discord alert lands
         (`scripts/smoke-test-monitoring.sh`), and confirm traces/RUM/cost streams
