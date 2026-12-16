@@ -1,0 +1,12 @@
+# Installed as /etc/logrotate.d/grove-docker on grove-obs.
+# Bounds json-file logs of containers created before compose set max-size.
+# copytruncate: dockerd keeps the file open, so it must not be renamed away.
+/var/lib/docker/containers/*/*-json.log {
+    daily
+    maxsize 200M
+    rotate 3
+    compress
+    copytruncate
+    missingok
+    notifempty
+}
