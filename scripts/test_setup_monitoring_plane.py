@@ -296,6 +296,27 @@ class AppPlaneDeployTests(unittest.TestCase):
         self.assertFalse(any(ln.startswith("GHOST_URL_NURSERY=") for ln in live))
         self.assertTrue(any(ln.startswith("GHOST_URL_GOLDBERRY=") for ln in live))
 
+    def test_app_plane_do_bridges_are_inert_by_default(self) -> None:
+        """GOL-3802 C0: the bridges are pre-staged on prod before the monitoring
+        DO token exists, so both must default off and build from the repo."""
+        compose = APP_PLANE.read_text()
+        for service, flag, ctx in (
+            ("cost-bridge", "COST_BRIDGE_ENABLED", "cost"),
+            ("do-metrics-bridge", "DO_METRICS_ENABLED", "do-metrics"),
+        ):
+            block = _service_block(compose, service)
+            self.assertIn(f"{flag}: ${{{flag}:-false}}", block)
+            self.assertIn("DO_API_TOKEN: ${DO_API_TOKEN:-}", block)
+            self.assertIn(f"context: ./{ctx}", block)
+            self.assertTrue((REPO / ctx / "Dockerfile").is_file())
+
+    def test_prod_env_render_keeps_do_vars(self) -> None:
+        """The render filter dropped DO_API_TOKEN / DO_METRICS_ENABLED, so the
+        bridges would come up with no token even once the op ref exists."""
+        m = re.search(r'grep -E "\^\(([^)]*)\)_"', ENV_OP.read_text())
+        self.assertIsNotNone(m)
+        self.assertIn("DO", m.group(1).split("|"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2 if "-v" in sys.argv else 1)

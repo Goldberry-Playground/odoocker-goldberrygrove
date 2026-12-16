@@ -148,7 +148,7 @@ fires** (spec §1 invariant).
 ```sh
 cd /etc/grove
 op run --env-file=scripts/prod-monitoring.env.op -- \
-  sh -c 'env | grep -E "^(MONITORING|OPENOBSERVE|KEEP|DISCORD|SYNTHETIC|ODOO|GHOST|POSTGRES|COST|OTELCOL|BEYLA)_" \
+  sh -c 'env | grep -E "^(MONITORING|OPENOBSERVE|KEEP|DISCORD|SYNTHETIC|ODOO|GHOST|POSTGRES|COST|DO|OTELCOL|BEYLA)_" \
          > /etc/grove/.env.monitoring'
 # docker.sock gid differs per host; the otel-collector joins it to read
 # container stats (GOL-2329). Unset, compose falls back to QA's 988 and the
