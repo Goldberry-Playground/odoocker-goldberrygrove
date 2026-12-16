@@ -837,6 +837,42 @@ variable "oo_rum_client_token" {
   }
 }
 
+# === Marketing tags: GA4 + Meta Pixel (GOL-4074 / GOL-4078) ================
+# Prod storefronts only; qa-app-platform deliberately has none of these, so QA
+# never sends data. The IDs are PUBLIC (every visitor's browser gets them in
+# the page source), so they are committed here, not read from 1Password: no CI
+# secret mapping to forget, and a plan shows the exact value going out. The
+# server-side secrets (GA4 Measurement Protocol, Meta CAPI) are NOT here; they
+# belong to the Odoo box (GOL-4081).
+
+variable "marketing_tags_enabled" {
+  description = "Master switch for GA4 + Meta Pixel on the PROD storefronts (GOL-4080 sinks). true = each app that has an ID in ga4_measurement_ids / meta_pixel_ids gets MARKETING_TAGS_ENABLED=true plus its IDs (RUN_TIME, read per request by @grove/analytics, so a flip is a same-image redeploy). An app with no IDs gets nothing. false = all three env keys omitted on every app = tags fully off: that is the rollback. Independent of nursery_rum_enabled. Flip it here, not with a local -var: promote-storefronts applies the apps from main on every train."
+  type        = bool
+  default     = false
+}
+
+variable "ga4_measurement_ids" {
+  description = "GA4 web-stream measurement ID per prod app (keys: hub, goldberry, nursery, ggg; one property 'Grove (all brands)', four streams). Public value, committed. Missing or empty key = that app gets no GA4_MEASUREMENT_ID. Values arrive from Josh on GOL-4078."
+  type        = map(string)
+  default     = {}
+  validation {
+    condition = alltrue([for k, v in var.ga4_measurement_ids :
+    contains(["hub", "goldberry", "nursery", "ggg"], k) && (v == "" || can(regex("^G-[A-Z0-9]{4,16}$", v)))])
+    error_message = "ga4_measurement_ids: keys must be hub/goldberry/nursery/ggg and values G-XXXXXXXX (or empty)."
+  }
+}
+
+variable "meta_pixel_ids" {
+  description = "Meta Pixel (dataset) ID per prod app; nursery first, the other brands stay empty until they get a dataset. Public value, committed. Missing or empty key = that app gets no META_PIXEL_ID. Values arrive from Josh on GOL-4078."
+  type        = map(string)
+  default     = {}
+  validation {
+    condition = alltrue([for k, v in var.meta_pixel_ids :
+    contains(["hub", "goldberry", "nursery", "ggg"], k) && (v == "" || can(regex("^[0-9]{10,20}$", v)))])
+    error_message = "meta_pixel_ids: keys must be hub/goldberry/nursery/ggg and values all digits (or empty)."
+  }
+}
+
 # === Consult phase 2 E (GOL-3577) - grove-consult-prod, consult.tf ==========
 
 variable "consult_enabled" {
