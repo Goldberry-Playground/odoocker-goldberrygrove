@@ -14,7 +14,9 @@ ARG GOSU_VERSION=1.19
 # (fixed in Go 1.26.9).
 # 1.26.9 was flagged HIGH by CVE-2026-111943 (fixed in Go 1.26.10) — GOL-3563.
 # 1.26.10 was flagged HIGH by CVE-2026-97054 (fixed in Go 1.26.11) — GOL-4037.
-FROM golang:1.26.11-bookworm AS gosu-builder
+# 1.26.11 was flagged HIGH by CVE-2026-97044 + CVE-2026-97047 + CVE-2026-97048
+# + CVE-2026-97049 + CVE-2026-97053 (fixed in Go 1.26.12) — GOL-4274.
+FROM golang:1.26.12-bookworm AS gosu-builder
 ARG GOSU_VERSION
 RUN set -eux; \
     git clone --depth 1 --branch "${GOSU_VERSION}" \
