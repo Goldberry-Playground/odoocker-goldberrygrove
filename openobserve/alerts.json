@@ -1,7 +1,7 @@
 {
-  "_comment": "OpenObserve v0.91.1 alert rules — reshaped to the v2 alert schema (GOL-278).",
+  "_comment": "OpenObserve v0.91.1 alert rules \u2014 reshaped to the v2 alert schema (GOL-278).",
   "_lineage": "Consumed by scripts/setup-monitoring.py -> POST/PUT /api/v2/{org}/alerts (upsert by name). Each references the shared `keep-webhook` destination (openobserve/keep-destination.json), which renders the keep-event template and POSTs to Keep. Keep's workflows route by context_attributes.severity.",
-  "_validation_note": "Stream + field names encode intent from the prior abstract spec and are PENDING LIVE VALIDATION against first real traffic from each telemetry source (synthetic-runner, otel-collector hostmetrics/docker_stats, beyla RED, postgresql receiver, DO cost/app bridges, RUM). OO accepts alerts on not-yet-existing streams, so all upsert now and begin evaluating once their source ships. The monitor-based availability alerts (frontend/odoo/ghost/postgres/ssl) depend on an uptime metric the synthetic-runner/blackbox source must emit — that source is a follow-up.",
+  "_validation_note": "Stream + field names encode intent from the prior abstract spec and are PENDING LIVE VALIDATION against first real traffic from each telemetry source (synthetic-runner, otel-collector hostmetrics/docker_stats, beyla RED, postgresql receiver, DO cost/app bridges, RUM). OO accepts alerts on not-yet-existing streams, so all upsert now and begin evaluating once their source ships. The monitor-based availability alerts (frontend/odoo/ghost/postgres/ssl) depend on an uptime metric the synthetic-runner/blackbox source must emit \u2014 that source is a follow-up.",
   "alerts": [
     {
       "name": "frontend-down-warning",
@@ -34,10 +34,10 @@
         "search_event_type": null
       },
       "trigger_condition": {
-        "period": 2,
+        "period": 10,
         "operator": ">=",
-        "threshold": 1,
-        "frequency": 60,
+        "threshold": 6,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -53,7 +53,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "[{tenant}] {route} degraded — status={status_code} duration={duration_ms}ms. Runbook: docs/RUNBOOKS.md#frontend-degraded  [intent: status != 2xx for >60s OR response time >5s for >2 checks]",
+      "description": "[{tenant}] {route} degraded \u2014 status={status_code} duration={duration_ms}ms. Runbook: docs/RUNBOOKS.md#frontend-degraded  [intent: status != 2xx for >60s OR response time >5s for >2 checks] [12-16: every 5m, 6 failing samples in 10m. Was hourly over a 1-5m window, so most outages were never looked at; replayed on 30 days of prod data.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -94,10 +94,10 @@
         "search_event_type": null
       },
       "trigger_condition": {
-        "period": 1,
+        "period": 5,
         "operator": ">=",
-        "threshold": 1,
-        "frequency": 60,
+        "threshold": 3,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -113,7 +113,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "[{tenant}] FRONTEND DOWN — root endpoint unreachable for {duration_s}s. Runbook: docs/RUNBOOKS.md#frontend-down  [intent: monitor unreachable (timeout or connection refused) for >30s]",
+      "description": "[{tenant}] FRONTEND DOWN \u2014 root endpoint unreachable for {duration_s}s. Runbook: docs/RUNBOOKS.md#frontend-down  [intent: monitor unreachable (timeout or connection refused) for >30s] [12-16: every 5m, 3 failing samples in 5m. Was hourly over a 1-5m window, so most outages were never looked at; replayed on 30 days of prod data.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -148,10 +148,10 @@
         "search_event_type": null
       },
       "trigger_condition": {
-        "period": 1,
+        "period": 5,
         "operator": ">=",
-        "threshold": 1,
-        "frequency": 60,
+        "threshold": 3,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -167,7 +167,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "ODOO BACKEND DOWN — /web/login unreachable for {duration_s}s. All storefront cart + checkout flows will fail. Runbook: docs/RUNBOOKS.md#odoo-down  [intent: monitor unreachable for >30s]",
+      "description": "ODOO BACKEND DOWN \u2014 /web/login unreachable for {duration_s}s. All storefront cart + checkout flows will fail. Runbook: docs/RUNBOOKS.md#odoo-down  [intent: monitor unreachable for >30s] [12-16: every 5m, 3 failing samples in 5m. Was hourly over a 1-5m window, so most outages were never looked at; replayed on 30 days of prod data.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -202,10 +202,10 @@
         "search_event_type": null
       },
       "trigger_condition": {
-        "period": 1,
+        "period": 5,
         "operator": ">=",
-        "threshold": 1,
-        "frequency": 60,
+        "threshold": 3,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -221,7 +221,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "Odoo degraded — status={status_code} duration={duration_ms}ms. Storefronts may show empty product lists. Runbook: docs/RUNBOOKS.md#odoo-degraded  [intent: status != 2xx,303 for >60s OR response time >10s for >3 checks]",
+      "description": "Odoo degraded \u2014 status={status_code} duration={duration_ms}ms. Storefronts may show empty product lists. Runbook: docs/RUNBOOKS.md#odoo-degraded  [intent: status != 2xx,303 for >60s OR response time >10s for >3 checks] [12-16: every 5m, 3 failing samples in 5m. Was hourly over a 1-5m window, so most outages were never looked at; replayed on 30 days of prod data.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -256,10 +256,10 @@
         "search_event_type": null
       },
       "trigger_condition": {
-        "period": 1,
+        "period": 5,
         "operator": ">=",
-        "threshold": 1,
-        "frequency": 60,
+        "threshold": 3,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -275,7 +275,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "[{tenant}] Ghost admin API unreachable — /blog page will fail. Runbook: docs/RUNBOOKS.md#ghost-down  [intent: monitor unreachable for >60s]  [note: Ghost is content-only; degraded Ghost doesn't break commerce, hence warning not critical.]",
+      "description": "[{tenant}] Ghost admin API unreachable \u2014 /blog page will fail. Runbook: docs/RUNBOOKS.md#ghost-down  [intent: monitor unreachable for >60s]  [note: Ghost is content-only; degraded Ghost doesn't break commerce, hence warning not critical.] [12-16: every 5m, 3 failing samples in 5m. Was hourly over a 1-5m window, so most outages were never looked at; replayed on 30 days of prod data.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -310,10 +310,10 @@
         "search_event_type": null
       },
       "trigger_condition": {
-        "period": 1,
+        "period": 5,
         "operator": ">=",
-        "threshold": 1,
-        "frequency": 60,
+        "threshold": 3,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -329,7 +329,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "POSTGRES DOWN — TCP probe to postgres:5432 failed for {duration_s}s. Odoo will be unable to serve any request. Runbook: docs/RUNBOOKS.md#postgres-down  [intent: TCP probe failed for >30s]",
+      "description": "POSTGRES DOWN \u2014 TCP probe to postgres:5432 failed for {duration_s}s. Odoo will be unable to serve any request. Runbook: docs/RUNBOOKS.md#postgres-down  [intent: TCP probe failed for >30s] [12-16: every 5m, 3 failing samples in 5m. Was hourly over a 1-5m window, so most outages were never looked at; replayed on 30 days of prod data.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -431,7 +431,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "SYNTHETIC health failing — grove_headless /health is down (Odoo API unreachable or module unloaded). All storefront commerce fails. Runbook: docs/RUNBOOKS.md#odoo-down  [intent: journey='health' success==0 for >2 consecutive runs]  [note: Tier-1 synthetic (Hurl). Queries the synthetic_journey_success metric stream emitted by the synthetic-runner, not a built-in monitor.]",
+      "description": "SYNTHETIC health failing \u2014 grove_headless /health is down (Odoo API unreachable or module unloaded). All storefront commerce fails. Runbook: docs/RUNBOOKS.md#odoo-down  [intent: journey='health' success==0 for >2 consecutive runs]  [note: Tier-1 synthetic (Hurl). Queries the synthetic_journey_success metric stream emitted by the synthetic-runner, not a built-in monitor.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -485,7 +485,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "[{tenant}] SYNTHETIC cart-flow failing — add-to-cart → cart-get broke. The money path is degraded. Runbook: docs/RUNBOOKS.md#cart-broken  [intent: journey='cart-flow' success==0 for >2 consecutive runs (any tenant)]",
+      "description": "[{tenant}] SYNTHETIC cart-flow failing \u2014 add-to-cart \u2192 cart-get broke. The money path is degraded. Runbook: docs/RUNBOOKS.md#cart-broken  [intent: journey='cart-flow' success==0 for >2 consecutive runs (any tenant)]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -539,7 +539,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "[{tenant}] SYNTHETIC catalog failing — product list/detail returned no usable data. Storefront may show empty shop. Runbook: docs/RUNBOOKS.md#catalog-empty  [intent: journey='catalog' success==0 for >2 consecutive runs (any tenant)]",
+      "description": "[{tenant}] SYNTHETIC catalog failing \u2014 product list/detail returned no usable data. Storefront may show empty shop. Runbook: docs/RUNBOOKS.md#catalog-empty  [intent: journey='catalog' success==0 for >2 consecutive runs (any tenant)]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -570,8 +570,8 @@
       "trigger_condition": {
         "period": 5,
         "operator": ">=",
-        "threshold": 1,
-        "frequency": 60,
+        "threshold": 3,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -587,7 +587,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "[{tenant}] SYNTHETIC {journey} slow — p95 {duration_ms}ms over 5m (threshold 3000ms). Backend degrading. Runbook: docs/RUNBOOKS.md#synthetic-slow  [intent: p95(duration_ms) > 3000 over 5m (any journey/tenant)]",
+      "description": "[{tenant}] SYNTHETIC {journey} slow \u2014 p95 {duration_ms}ms over 5m (threshold 3000ms). Backend degrading. Runbook: docs/RUNBOOKS.md#synthetic-slow  [intent: p95(duration_ms) > 3000 over 5m (any journey/tenant)] [12-16: every 5m, 3 failing samples in 5m. Was hourly over a 1-5m window, so most outages were never looked at; replayed on 30 days of prod data.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -622,10 +622,10 @@
         "search_event_type": null
       },
       "trigger_condition": {
-        "period": 2,
+        "period": 5,
         "operator": ">=",
-        "threshold": 2,
-        "frequency": 60,
+        "threshold": 3,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -641,9 +641,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "[{tenant}] SYNTHETIC checkout-canary failing — the /orders bearer endpoint or the access_token gate is broken. Orders cannot be created. Runbook: docs/RUNBOOKS.md#checkout-broken  [intent: journey='checkout-canary' success==0 for >2 consecutive runs (any tenant)]  [note: Only fires when SYNTHETIC_CANARY_ENABLED=true (the canary journey runs). Tests the money-path write + the PII access_token gate end-to-end.]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "[{tenant}] SYNTHETIC checkout-canary failing \u2014 the /orders bearer endpoint or the access_token gate is broken. Orders cannot be created. Runbook: docs/RUNBOOKS.md#checkout-broken  [intent: journey='checkout-canary' success==0 for >2 consecutive runs (any tenant)]  [note: Only fires when SYNTHETIC_CANARY_ENABLED=true (the canary journey runs). Tests the money-path write + the PII access_token gate end-to-end.] [12-16: every 5m, 3 failing samples in 5m. Was hourly over a 1-5m window, so most outages were never looked at; replayed on 30 days of prod data.]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "The checkout canary is off on prod (SYNTHETIC_CANARY_ENABLED=false); the GitHub synthetic-nursery workflow runs it instead. Enable with the canary."
     },
     {
       "name": "cost-budget-warning",
@@ -689,9 +690,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "COST — month-to-date spend ${mtd} is >80% of the ${budget}/mo budget. Review the rightsizing dashboard. Runbook: docs/RUNBOOKS.md#cost-budget  [intent: cost_account_month_to_date > 0.8 * COST_MONTHLY_BUDGET]  [note: CostOps (DO billing bridge). Threshold uses COST_MONTHLY_BUDGET from .env.monitoring; disabled when budget=0. Only fires when COST_BRIDGE_ENABLED=true.]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "COST \u2014 month-to-date spend ${mtd} is >80% of the ${budget}/mo budget. Review the rightsizing dashboard. Runbook: docs/RUNBOOKS.md#cost-budget  [intent: cost_account_month_to_date > 0.8 * COST_MONTHLY_BUDGET]  [note: CostOps (DO billing bridge). Threshold uses COST_MONTHLY_BUDGET from .env.monitoring; disabled when budget=0. Only fires when COST_BRIDGE_ENABLED=true.]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "The cost bridge is off on prod (needs a read-only DO_API_TOKEN), so the stream is empty. Enable with COST_BRIDGE_ENABLED."
     },
     {
       "name": "cost-budget-critical",
@@ -737,9 +739,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "COST — month-to-date spend ${mtd} has EXCEEDED the ${budget}/mo budget. Runbook: docs/RUNBOOKS.md#cost-budget  [intent: cost_account_month_to_date > COST_MONTHLY_BUDGET]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "COST \u2014 month-to-date spend ${mtd} has EXCEEDED the ${budget}/mo budget. Runbook: docs/RUNBOOKS.md#cost-budget  [intent: cost_account_month_to_date > COST_MONTHLY_BUDGET]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "The cost bridge is off on prod (needs a read-only DO_API_TOKEN), so the stream is empty. Enable with COST_BRIDGE_ENABLED."
     },
     {
       "name": "cost-anomaly-warning",
@@ -785,9 +788,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "COST — daily spend spiked >2x baseline (a resource was scaled/added?). Check cost_resource_monthly_estimate for the mover. Runbook: docs/RUNBOOKS.md#cost-anomaly  [intent: day-over-day cost_account_month_to_date_usage delta > 2x trailing-7d avg daily delta]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "COST \u2014 daily spend spiked >2x baseline (a resource was scaled/added?). Check cost_resource_monthly_estimate for the mover. Runbook: docs/RUNBOOKS.md#cost-anomaly  [intent: day-over-day cost_account_month_to_date_usage delta > 2x trailing-7d avg daily delta]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "The cost bridge is off on prod (needs a read-only DO_API_TOKEN), so the stream is empty. Enable with COST_BRIDGE_ENABLED."
     },
     {
       "name": "synthetic-ghost-content-warning",
@@ -820,10 +824,10 @@
         "search_event_type": null
       },
       "trigger_condition": {
-        "period": 2,
+        "period": 5,
         "operator": ">=",
-        "threshold": 2,
-        "frequency": 60,
+        "threshold": 3,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -839,7 +843,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "[{tenant}] SYNTHETIC ghost-content failing — Ghost Content API returned no posts (key rotated/invalid or blog empty). The tenant /blog page will fail. Runbook: docs/RUNBOOKS.md#ghost-content-empty  [intent: journey='ghost-content' success==0 for >2 consecutive runs (any tenant)]  [note: Only fires when SYNTHETIC_GHOST_ENABLED=true. Content-level depth beyond the ghost-*-admin availability monitors; warning (Ghost is content-only, doesn't break commerce).]",
+      "description": "[{tenant}] SYNTHETIC ghost-content failing \u2014 Ghost Content API returned no posts (key rotated/invalid or blog empty). The tenant /blog page will fail. Runbook: docs/RUNBOOKS.md#ghost-content-empty  [intent: journey='ghost-content' success==0 for >2 consecutive runs (any tenant)]  [note: Only fires when SYNTHETIC_GHOST_ENABLED=true. Content-level depth beyond the ghost-*-admin availability monitors; warning (Ghost is content-only, doesn't break commerce).] [12-16: every 5m, 3 failing samples in 5m. Was hourly over a 1-5m window, so most outages were never looked at; replayed on 30 days of prod data.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -883,7 +887,7 @@
         "period": 10,
         "operator": ">=",
         "threshold": 30,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -899,7 +903,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — droplet CPU >70% for 10m. Identify the hot container via docker_stats. Runbook: docs/RUNBOOKS.md#droplet-cpu [intent: busy = 1 - idle > 70% sustained over 10m. system_cpu_utilization is per cpu AND per state, so the rule reads state='idle' < 0.30; threshold 30 rows ~ 75% of the 40 per-core 30s samples a 2-vCPU host emits in 10m. A bare value > x matched the idle series (~0.93) and paged permanently, 11-03.]  [note: USE metric from the OTel Collector (hostmetrics). Utilization is a 0-1 fraction. Stream/field name pending live validation.]  [scope: host_role='odoo-droplet' (GOL-76) so it does not blend with the agenticos box sharing this stream]",
+      "description": "USE \u2014 droplet CPU >70% for 10m. Identify the hot container via docker_stats. Runbook: docs/RUNBOOKS.md#droplet-cpu [intent: busy = 1 - idle > 70% sustained over 10m. system_cpu_utilization is per cpu AND per state, so the rule reads state='idle' < 0.30; threshold 30 rows ~ 75% of the 40 per-core 30s samples a 2-vCPU host emits in 10m. A bare value > x matched the idle series (~0.93) and paged permanently, 11-03.]  [note: USE metric from the OTel Collector (hostmetrics). Utilization is a 0-1 fraction. Stream/field name pending live validation.]  [scope: host_role='odoo-droplet' (GOL-76) so it does not blend with the agenticos box sharing this stream]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -943,7 +947,7 @@
         "period": 10,
         "operator": ">=",
         "threshold": 30,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -959,7 +963,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — droplet CPU >90% for 10m. Imminent thrash risk. Restart non-critical containers or scale. Runbook: docs/RUNBOOKS.md#droplet-cpu [intent: busy = 1 - idle > 90% sustained over 10m. system_cpu_utilization is per cpu AND per state, so the rule reads state='idle' < 0.10; threshold 30 rows ~ 75% of the 40 per-core 30s samples a 2-vCPU host emits in 10m. A bare value > x matched the idle series (~0.93) and paged permanently, 11-03.]  [scope: host_role='odoo-droplet' (GOL-76) so it does not blend with the agenticos box sharing this stream]",
+      "description": "USE \u2014 droplet CPU >90% for 10m. Imminent thrash risk. Restart non-critical containers or scale. Runbook: docs/RUNBOOKS.md#droplet-cpu [intent: busy = 1 - idle > 90% sustained over 10m. system_cpu_utilization is per cpu AND per state, so the rule reads state='idle' < 0.10; threshold 30 rows ~ 75% of the 40 per-core 30s samples a 2-vCPU host emits in 10m. A bare value > x matched the idle series (~0.93) and paged permanently, 11-03.]  [scope: host_role='odoo-droplet' (GOL-76) so it does not blend with the agenticos box sharing this stream]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -997,7 +1001,7 @@
         "period": 5,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1013,7 +1017,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — [{container_name}] memory >80% of limit for 5m. Odoo workers most likely. Runbook: docs/RUNBOOKS.md#container-ram  [intent: container_memory_percent > 80 for 5m (any container)]  [scope: host_role='odoo-droplet' (GOL-76) so it does not blend with the agenticos box sharing this stream]",
+      "description": "USE \u2014 [{container_name}] memory >80% of limit for 5m. Odoo workers most likely. Runbook: docs/RUNBOOKS.md#container-ram  [intent: container_memory_percent > 80 for 5m (any container)]  [scope: host_role='odoo-droplet' (GOL-76) so it does not blend with the agenticos box sharing this stream]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -1051,7 +1055,7 @@
         "period": 5,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1067,7 +1071,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — [{container_name}] memory >95% of limit — OOM kill imminent. Restart it. Runbook: docs/RUNBOOKS.md#container-ram  [intent: container_memory_percent > 95 for 5m (any container)]  [scope: host_role='odoo-droplet' (GOL-76) so it does not blend with the agenticos box sharing this stream]",
+      "description": "USE \u2014 [{container_name}] memory >95% of limit \u2014 OOM kill imminent. Restart it. Runbook: docs/RUNBOOKS.md#container-ram  [intent: container_memory_percent > 95 for 5m (any container)]  [scope: host_role='odoo-droplet' (GOL-76) so it does not blend with the agenticos box sharing this stream]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -1105,7 +1109,7 @@
         "period": 5,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1121,7 +1125,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — data filesystem >75% full. MinIO objects or Postgres WAL growing. Clean up or add volume. Runbook: docs/RUNBOOKS.md#disk-data  [intent: system_filesystem_utilization{mountpoint~=/data|/} > 0.75]  [scope: host_role='odoo-droplet' (GOL-76) so it does not blend with the agenticos box sharing this stream]",
+      "description": "USE \u2014 data filesystem >75% full. MinIO objects or Postgres WAL growing. Clean up or add volume. Runbook: docs/RUNBOOKS.md#disk-data  [intent: system_filesystem_utilization{mountpoint~=/data|/} > 0.75]  [scope: host_role='odoo-droplet' (GOL-76) so it does not blend with the agenticos box sharing this stream]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -1159,7 +1163,7 @@
         "period": 5,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1175,12 +1179,12 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — data filesystem >90% full — near-full kills MinIO writes + Postgres WAL. Immediate action. Runbook: docs/RUNBOOKS.md#disk-data  [intent: system_filesystem_utilization{mountpoint~=/data|/} > 0.90]  [note: Tighter than typical (75/90) because MinIO + Postgres WAL fail silently-then-catastrophically when the volume fills. postgres-connections + the RED latency/5xx alerts need the postgresql receiver + Beyla (follow-ups).]  [scope: host_role='odoo-droplet' (GOL-76) so it does not blend with the agenticos box sharing this stream]",
+      "description": "USE \u2014 data filesystem >90% full \u2014 near-full kills MinIO writes + Postgres WAL. Immediate action. Runbook: docs/RUNBOOKS.md#disk-data  [intent: system_filesystem_utilization{mountpoint~=/data|/} > 0.90]  [note: Tighter than typical (75/90) because MinIO + Postgres WAL fail silently-then-catastrophically when the volume fills. postgres-connections + the RED latency/5xx alerts need the postgresql receiver + Beyla (follow-ups).]  [scope: host_role='odoo-droplet' (GOL-76) so it does not blend with the agenticos box sharing this stream]",
       "enabled": true,
       "tz_offset": 0
     },
     {
-      "_comment": "── agenticos-* USE alerts (GOL-76) ── v2 schema (per GOL-278 contract), scoped host_role='agenticos', consuming the GOL-54 OTel Collector streams (AgenticOS repo otelcol-agenticos.yaml → host.role=agenticos). Host RAM (system_memory_utilization) is the primary signal (paperclip-server OOM box). host_role column + thresholds PENDING LIVE VALIDATION once the agenticos collector ships to grove-obs."
+      "_comment": "\u2500\u2500 agenticos-* USE alerts (GOL-76) \u2500\u2500 v2 schema (per GOL-278 contract), scoped host_role='agenticos', consuming the GOL-54 OTel Collector streams (AgenticOS repo otelcol-agenticos.yaml \u2192 host.role=agenticos). Host RAM (system_memory_utilization) is the primary signal (paperclip-server OOM box). host_role column + thresholds PENDING LIVE VALIDATION once the agenticos collector ships to grove-obs."
     },
     {
       "name": "agenticos-cpu-warning",
@@ -1222,7 +1226,7 @@
         "period": 10,
         "operator": ">=",
         "threshold": 30,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1238,9 +1242,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — agenticos CPU >70% for 10m. Identify the hot container via docker_stats (paperclip-server runs agent subprocesses). Runbook: docs/RUNBOOKS.md#agenticos-cpu [intent: busy = 1 - idle > 70% sustained over 10m. system_cpu_utilization is per cpu AND per state, so the rule reads state='idle' < 0.30; threshold 30 rows ~ 75% of the 40 per-core 30s samples a 2-vCPU host emits in 10m. A bare value > x matched the idle series (~0.93) and paged permanently, 11-03.]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "USE \u2014 agenticos CPU >70% for 10m. Identify the hot container via docker_stats (paperclip-server runs agent subprocesses). Runbook: docs/RUNBOOKS.md#agenticos-cpu [intent: busy = 1 - idle > 70% sustained over 10m. system_cpu_utilization is per cpu AND per state, so the rule reads state='idle' < 0.30; threshold 30 rows ~ 75% of the 40 per-core 30s samples a 2-vCPU host emits in 10m. A bare value > x matched the idle series (~0.93) and paged permanently, 11-03.]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "No collector runs on the AgenticOS droplet, so host_role=agenticos has never had a row. DigitalOcean droplet alerts cover its CPU, memory and disk. Enable with the collector."
     },
     {
       "name": "agenticos-cpu-critical",
@@ -1282,7 +1287,7 @@
         "period": 10,
         "operator": ">=",
         "threshold": 30,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1298,9 +1303,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — agenticos CPU >90% for 10m. Imminent thrash risk. Restart non-critical containers or resize (GOL-51). Runbook: docs/RUNBOOKS.md#agenticos-cpu [intent: busy = 1 - idle > 90% sustained over 10m. system_cpu_utilization is per cpu AND per state, so the rule reads state='idle' < 0.10; threshold 30 rows ~ 75% of the 40 per-core 30s samples a 2-vCPU host emits in 10m. A bare value > x matched the idle series (~0.93) and paged permanently, 11-03.]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "USE \u2014 agenticos CPU >90% for 10m. Imminent thrash risk. Restart non-critical containers or resize (GOL-51). Runbook: docs/RUNBOOKS.md#agenticos-cpu [intent: busy = 1 - idle > 90% sustained over 10m. system_cpu_utilization is per cpu AND per state, so the rule reads state='idle' < 0.10; threshold 30 rows ~ 75% of the 40 per-core 30s samples a 2-vCPU host emits in 10m. A bare value > x matched the idle series (~0.93) and paged permanently, 11-03.]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "No collector runs on the AgenticOS droplet, so host_role=agenticos has never had a row. DigitalOcean droplet alerts cover its CPU, memory and disk. Enable with the collector."
     },
     {
       "name": "agenticos-memory-warning",
@@ -1342,7 +1348,7 @@
         "period": 10,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1358,9 +1364,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — agenticos host RAM >70% for 10m. The OOM history (103% crash) lives here — watch swap (paging.utilization) and the top container. Runbook: docs/RUNBOOKS.md#agenticos-memory  [intent: avg(system_memory_utilization{host_role='agenticos'}) > 0.70 over 10m]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]  [state='used': system_memory_utilization is per state (used/free/cached/...); without it cached (~0.56) and free rows match too, 11-03.]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "USE \u2014 agenticos host RAM >70% for 10m. The OOM history (103% crash) lives here \u2014 watch swap (paging.utilization) and the top container. Runbook: docs/RUNBOOKS.md#agenticos-memory  [intent: avg(system_memory_utilization{host_role='agenticos'}) > 0.70 over 10m]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]  [state='used': system_memory_utilization is per state (used/free/cached/...); without it cached (~0.56) and free rows match too, 11-03.]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "No collector runs on the AgenticOS droplet, so host_role=agenticos has never had a row. DigitalOcean droplet alerts cover its CPU, memory and disk. Enable with the collector."
     },
     {
       "name": "agenticos-memory-critical",
@@ -1402,7 +1409,7 @@
         "period": 10,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1418,9 +1425,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — agenticos host RAM >90% for 10m — OOM kill imminent (this box crashed the UI at 103%). Swap is the safety net; restart the hot container or resize (GOL-51). Runbook: docs/RUNBOOKS.md#agenticos-memory  [intent: avg(system_memory_utilization{host_role='agenticos'}) > 0.90 over 10m]  [note2: host-level RAM = the AgenticOS box's primary failure mode; DO-native monitor-alerts.tf (P0) is the redundant fast layer.]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]  [state='used': system_memory_utilization is per state (used/free/cached/...); without it cached (~0.56) and free rows match too, 11-03.]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "USE \u2014 agenticos host RAM >90% for 10m \u2014 OOM kill imminent (this box crashed the UI at 103%). Swap is the safety net; restart the hot container or resize (GOL-51). Runbook: docs/RUNBOOKS.md#agenticos-memory  [intent: avg(system_memory_utilization{host_role='agenticos'}) > 0.90 over 10m]  [note2: host-level RAM = the AgenticOS box's primary failure mode; DO-native monitor-alerts.tf (P0) is the redundant fast layer.]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]  [state='used': system_memory_utilization is per state (used/free/cached/...); without it cached (~0.56) and free rows match too, 11-03.]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "No collector runs on the AgenticOS droplet, so host_role=agenticos has never had a row. DigitalOcean droplet alerts cover its CPU, memory and disk. Enable with the collector."
     },
     {
       "name": "agenticos-container-ram-warning",
@@ -1456,7 +1464,7 @@
         "period": 5,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1472,9 +1480,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — agenticos [{container_name}] memory >80% of limit for 5m. paperclip-server (agent subprocesses) most likely. Runbook: docs/RUNBOOKS.md#agenticos-container-ram  [intent: container_memory_percent{host_role='agenticos'} > 80 for 5m (any container)]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "USE \u2014 agenticos [{container_name}] memory >80% of limit for 5m. paperclip-server (agent subprocesses) most likely. Runbook: docs/RUNBOOKS.md#agenticos-container-ram  [intent: container_memory_percent{host_role='agenticos'} > 80 for 5m (any container)]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "No collector runs on the AgenticOS droplet, so host_role=agenticos has never had a row. DigitalOcean droplet alerts cover its CPU, memory and disk. Enable with the collector."
     },
     {
       "name": "agenticos-container-ram-critical",
@@ -1510,7 +1519,7 @@
         "period": 5,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1526,9 +1535,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — agenticos [{container_name}] memory >95% of limit — OOM kill imminent. Restart it. Runbook: docs/RUNBOOKS.md#agenticos-container-ram  [intent: container_memory_percent{host_role='agenticos'} > 95 for 5m (any container)]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "USE \u2014 agenticos [{container_name}] memory >95% of limit \u2014 OOM kill imminent. Restart it. Runbook: docs/RUNBOOKS.md#agenticos-container-ram  [intent: container_memory_percent{host_role='agenticos'} > 95 for 5m (any container)]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "No collector runs on the AgenticOS droplet, so host_role=agenticos has never had a row. DigitalOcean droplet alerts cover its CPU, memory and disk. Enable with the collector."
     },
     {
       "name": "agenticos-disk-warning",
@@ -1564,7 +1574,7 @@
         "period": 5,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1580,9 +1590,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — agenticos root filesystem >75% full. Docker images/logs or the swap file growing. Prune or add volume. Runbook: docs/RUNBOOKS.md#agenticos-disk  [intent: system_filesystem_utilization{host_role='agenticos',mountpoint~=/} > 0.75]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "USE \u2014 agenticos root filesystem >75% full. Docker images/logs or the swap file growing. Prune or add volume. Runbook: docs/RUNBOOKS.md#agenticos-disk  [intent: system_filesystem_utilization{host_role='agenticos',mountpoint~=/} > 0.75]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "No collector runs on the AgenticOS droplet, so host_role=agenticos has never had a row. DigitalOcean droplet alerts cover its CPU, memory and disk. Enable with the collector."
     },
     {
       "name": "agenticos-disk-critical",
@@ -1618,7 +1629,7 @@
         "period": 5,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1634,9 +1645,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — agenticos root filesystem >90% full — a full disk stalls Docker + the agent runtime. Immediate cleanup. Runbook: docs/RUNBOOKS.md#agenticos-disk  [intent: system_filesystem_utilization{host_role='agenticos',mountpoint~=/} > 0.90]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "USE \u2014 agenticos root filesystem >90% full \u2014 a full disk stalls Docker + the agent runtime. Immediate cleanup. Runbook: docs/RUNBOOKS.md#agenticos-disk  [intent: system_filesystem_utilization{host_role='agenticos',mountpoint~=/} > 0.90]  [note: host_role='agenticos' scopes this to the AgenticOS box; consumes the GOL-54 otelcol-agenticos.yaml streams. host_role column name (flat vs nested) PENDING LIVE VALIDATION on first agenticos traffic.]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "No collector runs on the AgenticOS droplet, so host_role=agenticos has never had a row. DigitalOcean droplet alerts cover its CPU, memory and disk. Enable with the collector."
     },
     {
       "name": "odoo-orders-latency-warning",
@@ -1673,7 +1685,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RED — Odoo /orders p95 >3s over 5m. Check Postgres connections + slow query log. Runbook: docs/RUNBOOKS.md#odoo-latency  [intent: p95(http_server_request_duration) where service_name='odoo' AND http_route='/grove/api/v1/orders' > 3s over 5m]  [rule: p95 > 2.5s (nearest bucket bound at or under the 3s target) over 5m] [11-03: Beyla 1.9.4 exports CUMULATIVE histograms (no delta option; cumulativetodelta drops min/max), so the old row rule on _max/_count matched the slowest request / any 5xx since Beyla started and stayed on. SQL now counts requests IN THE WINDOW as per-series max(value) - min(value); start_time in the series key absorbs counter resets; min 20 requests per window. One alert row = condition met.]",
+      "description": "RED \u2014 Odoo /orders p95 >3s over 5m. Check Postgres connections + slow query log. Runbook: docs/RUNBOOKS.md#odoo-latency  [intent: p95(http_server_request_duration) where service_name='odoo' AND http_route='/grove/api/v1/orders' > 3s over 5m]  [rule: p95 > 2.5s (nearest bucket bound at or under the 3s target) over 5m] [11-03: Beyla 1.9.4 exports CUMULATIVE histograms (no delta option; cumulativetodelta drops min/max), so the old row rule on _max/_count matched the slowest request / any 5xx since Beyla started and stayed on. SQL now counts requests IN THE WINDOW as per-series max(value) - min(value); start_time in the series key absorbs counter resets; min 20 requests per window. One alert row = condition met.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -1712,7 +1724,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RED — Odoo /orders p95 >8s — orders timing out. Check Postgres locks; restart Odoo if no DB cause. Runbook: docs/RUNBOOKS.md#odoo-latency  [intent: p95(http_server_request_duration) where service_name='odoo' AND http_route='/grove/api/v1/orders' > 8s over 5m]  [rule: p95 > 7.5s (nearest bucket bound at or under the 8s target) over 5m] [11-03: Beyla 1.9.4 exports CUMULATIVE histograms (no delta option; cumulativetodelta drops min/max), so the old row rule on _max/_count matched the slowest request / any 5xx since Beyla started and stayed on. SQL now counts requests IN THE WINDOW as per-series max(value) - min(value); start_time in the series key absorbs counter resets; min 20 requests per window. One alert row = condition met.]",
+      "description": "RED \u2014 Odoo /orders p95 >8s \u2014 orders timing out. Check Postgres locks; restart Odoo if no DB cause. Runbook: docs/RUNBOOKS.md#odoo-latency  [intent: p95(http_server_request_duration) where service_name='odoo' AND http_route='/grove/api/v1/orders' > 8s over 5m]  [rule: p95 > 7.5s (nearest bucket bound at or under the 8s target) over 5m] [11-03: Beyla 1.9.4 exports CUMULATIVE histograms (no delta option; cumulativetodelta drops min/max), so the old row rule on _max/_count matched the slowest request / any 5xx since Beyla started and stayed on. SQL now counts requests IN THE WINDOW as per-series max(value) - min(value); start_time in the series key absorbs counter resets; min 20 requests per window. One alert row = condition met.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -1751,7 +1763,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RED — Odoo /products p95 >1s. Cache miss or Postgres scan; check KeyDB hit rate. Runbook: docs/RUNBOOKS.md#odoo-latency  [intent: p95(http_server_request_duration) where service_name='odoo' AND http_route='/grove/api/v1/products' > 1s over 5m]  [rule: p95 > 1s (exact bucket bound) over 5m] [11-03: Beyla 1.9.4 exports CUMULATIVE histograms (no delta option; cumulativetodelta drops min/max), so the old row rule on _max/_count matched the slowest request / any 5xx since Beyla started and stayed on. SQL now counts requests IN THE WINDOW as per-series max(value) - min(value); start_time in the series key absorbs counter resets; min 20 requests per window. One alert row = condition met.] [12-02 GOL-4139: floor of 3 slow requests; ~37 req/5m on prod made 2 stray >1s requests (5.1%) page.]",
+      "description": "RED \u2014 Odoo /products p95 >1s. Cache miss or Postgres scan; check KeyDB hit rate. Runbook: docs/RUNBOOKS.md#odoo-latency  [intent: p95(http_server_request_duration) where service_name='odoo' AND http_route='/grove/api/v1/products' > 1s over 5m]  [rule: p95 > 1s (exact bucket bound) over 5m] [11-03: Beyla 1.9.4 exports CUMULATIVE histograms (no delta option; cumulativetodelta drops min/max), so the old row rule on _max/_count matched the slowest request / any 5xx since Beyla started and stayed on. SQL now counts requests IN THE WINDOW as per-series max(value) - min(value); start_time in the series key absorbs counter resets; min 20 requests per window. One alert row = condition met.] [12-02 GOL-4139: floor of 3 slow requests; ~37 req/5m on prod made 2 stray >1s requests (5.1%) page.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -1790,7 +1802,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RED — Odoo 5xx rate >1% over 5m. Check Odoo worker logs for Python exceptions. Runbook: docs/RUNBOOKS.md#odoo-error-rate  [intent: count(http.response.status_code>=500) / count(*) on Odoo > 1% over 5m]  [rule: 5xx > 1% of requests over 5m] [11-03: Beyla 1.9.4 exports CUMULATIVE histograms (no delta option; cumulativetodelta drops min/max), so the old row rule on _max/_count matched the slowest request / any 5xx since Beyla started and stayed on. SQL now counts requests IN THE WINDOW as per-series max(value) - min(value); start_time in the series key absorbs counter resets; min 20 requests per window. One alert row = condition met.]  [note: nextjs-* latency/5xx alerts need Next.js instrumentation.ts (grove-sites), separate PR.]",
+      "description": "RED \u2014 Odoo 5xx rate >1% over 5m. Check Odoo worker logs for Python exceptions. Runbook: docs/RUNBOOKS.md#odoo-error-rate  [intent: count(http.response.status_code>=500) / count(*) on Odoo > 1% over 5m]  [rule: 5xx > 1% of requests over 5m] [11-03: Beyla 1.9.4 exports CUMULATIVE histograms (no delta option; cumulativetodelta drops min/max), so the old row rule on _max/_count matched the slowest request / any 5xx since Beyla started and stayed on. SQL now counts requests IN THE WINDOW as per-series max(value) - min(value); start_time in the series key absorbs counter resets; min 20 requests per window. One alert row = condition met.]  [note: nextjs-* latency/5xx alerts need Next.js instrumentation.ts (grove-sites), separate PR.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -1822,7 +1834,7 @@
         "period": 5,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1838,7 +1850,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — Postgres connections >70% of max (>17 of 25). Check for idle-in-transaction queries; likely an Odoo worker leak. Runbook: docs/RUNBOOKS.md#postgres-connections  [intent: postgresql_backends > 0.70 * max_connections; the threshold is the raw backend count because OpenObserve column conditions cannot divide two metric streams. max_connections=25 on the dev-tier Managed PG (GOL-335) — if the cluster is resized, update 17/22 to 0.70/0.90 * new max.]  [note: USE metric from the OTel Collector `postgresql` receiver on db=odoo — LIVE on grove-qa-l3-odoo (GOL-335).]",
+      "description": "USE \u2014 Postgres connections >70% of max (>17 of 25). Check for idle-in-transaction queries; likely an Odoo worker leak. Runbook: docs/RUNBOOKS.md#postgres-connections  [intent: postgresql_backends > 0.70 * max_connections; the threshold is the raw backend count because OpenObserve column conditions cannot divide two metric streams. max_connections=25 on the dev-tier Managed PG (GOL-335) \u2014 if the cluster is resized, update 17/22 to 0.70/0.90 * new max.]  [note: USE metric from the OTel Collector `postgresql` receiver on db=odoo \u2014 LIVE on grove-qa-l3-odoo (GOL-335).]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -1870,7 +1882,7 @@
         "period": 5,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1886,7 +1898,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — Postgres connections >90% of max (>22 of 25) — new connections will be refused. Restart Odoo to clear leaked connections. Runbook: docs/RUNBOOKS.md#postgres-connections  [intent: postgresql_backends > 0.90 * max_connections; raw-count threshold, max_connections=25 dev-tier Managed PG (GOL-335) — resize → update 17/22.]",
+      "description": "USE \u2014 Postgres connections >90% of max (>22 of 25) \u2014 new connections will be refused. Restart Odoo to clear leaked connections. Runbook: docs/RUNBOOKS.md#postgres-connections  [intent: postgresql_backends > 0.90 * max_connections; raw-count threshold, max_connections=25 dev-tier Managed PG (GOL-335) \u2014 resize \u2192 update 17/22.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -1918,7 +1930,7 @@
         "period": 10,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1934,9 +1946,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — App Platform [{app}/{component}] CPU >70% for 10m. Consider a larger instance size or +1 instance. Runbook: docs/RUNBOOKS.md#app-cpu  [intent: avg(do_app_cpu_percentage) > 70 over 10m (any app component)]  [note: USE metric from the DO-metrics bridge (App Platform). Percentage is 0-100 (NOT the 0-1 hostmetrics fraction). Stream/field name pending live validation.]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "USE \u2014 App Platform [{app}/{component}] CPU >70% for 10m. Consider a larger instance size or +1 instance. Runbook: docs/RUNBOOKS.md#app-cpu  [intent: avg(do_app_cpu_percentage) > 70 over 10m (any app component)]  [note: USE metric from the DO-metrics bridge (App Platform). Percentage is 0-100 (NOT the 0-1 hostmetrics fraction). Stream/field name pending live validation.]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "The do-metrics bridge is off on prod (needs a read-only DO_API_TOKEN), so the stream is empty. Enable with DO_METRICS_ENABLED."
     },
     {
       "name": "app-cpu-critical",
@@ -1966,7 +1979,7 @@
         "period": 10,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -1982,9 +1995,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — App Platform [{app}/{component}] CPU >90% for 10m — requests will queue/latency spikes. Scale now. Runbook: docs/RUNBOOKS.md#app-cpu  [intent: avg(do_app_cpu_percentage) > 90 over 10m (any app component)]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "USE \u2014 App Platform [{app}/{component}] CPU >90% for 10m \u2014 requests will queue/latency spikes. Scale now. Runbook: docs/RUNBOOKS.md#app-cpu  [intent: avg(do_app_cpu_percentage) > 90 over 10m (any app component)]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "The do-metrics bridge is off on prod (needs a read-only DO_API_TOKEN), so the stream is empty. Enable with DO_METRICS_ENABLED."
     },
     {
       "name": "app-memory-warning",
@@ -2014,7 +2028,7 @@
         "period": 5,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -2030,9 +2044,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — App Platform [{app}/{component}] memory >80% for 5m. Watch for OOM restarts (see app-restarts). Runbook: docs/RUNBOOKS.md#app-memory  [intent: avg(do_app_memory_percentage) > 80 over 5m (any app component)]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "USE \u2014 App Platform [{app}/{component}] memory >80% for 5m. Watch for OOM restarts (see app-restarts). Runbook: docs/RUNBOOKS.md#app-memory  [intent: avg(do_app_memory_percentage) > 80 over 5m (any app component)]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "The do-metrics bridge is off on prod (needs a read-only DO_API_TOKEN), so the stream is empty. Enable with DO_METRICS_ENABLED."
     },
     {
       "name": "app-memory-critical",
@@ -2062,7 +2077,7 @@
         "period": 5,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -2078,9 +2093,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — App Platform [{app}/{component}] memory >95% for 5m — OOM kill imminent. Bump instance size. Runbook: docs/RUNBOOKS.md#app-memory  [intent: avg(do_app_memory_percentage) > 95 over 5m (any app component)]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "USE \u2014 App Platform [{app}/{component}] memory >95% for 5m \u2014 OOM kill imminent. Bump instance size. Runbook: docs/RUNBOOKS.md#app-memory  [intent: avg(do_app_memory_percentage) > 95 over 5m (any app component)]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "The do-metrics bridge is off on prod (needs a read-only DO_API_TOKEN), so the stream is empty. Enable with DO_METRICS_ENABLED."
     },
     {
       "name": "app-restarts-warning",
@@ -2110,7 +2126,7 @@
         "period": 10,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 5,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -2126,9 +2142,10 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "USE — App Platform [{app}/{component}] restarted in the last 10m — possible crash loop or OOM. Check the app's deploy/runtime logs. Runbook: docs/RUNBOOKS.md#app-restarts  [intent: max(do_app_restart_count) > 0 over 10m (any app component)]",
-      "enabled": true,
-      "tz_offset": 0
+      "description": "USE \u2014 App Platform [{app}/{component}] restarted in the last 10m \u2014 possible crash loop or OOM. Check the app's deploy/runtime logs. Runbook: docs/RUNBOOKS.md#app-restarts  [intent: max(do_app_restart_count) > 0 over 10m (any app component)]",
+      "enabled": false,
+      "tz_offset": 0,
+      "_disabled_reason": "The do-metrics bridge is off on prod (needs a read-only DO_API_TOKEN), so the stream is empty. Enable with DO_METRICS_ENABLED."
     },
     {
       "name": "rum-lcp-warning",
@@ -2149,7 +2166,7 @@
         "period": 30,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 30,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -2165,7 +2182,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RUM — real-user LCP p75 >2.5s over 30m. Largest Contentful Paint is slow; check hero/image payloads + Odoo BFF latency. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='LCP') > 2500 over 30m (per tenant)]  [note: Real User Monitoring from @grove/analytics (grove-sites). web_vitals events are emitted to OpenObserve RUM via addAction with {metric, value, rating}. CLS value is scaled ×1000.] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
+      "description": "RUM \u2014 real-user LCP p75 >2.5s over 30m. Largest Contentful Paint is slow; check hero/image payloads + Odoo BFF latency. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='LCP') > 2500 over 30m (per tenant)]  [note: Real User Monitoring from @grove/analytics (grove-sites). web_vitals events are emitted to OpenObserve RUM via addAction with {metric, value, rating}. CLS value is scaled \u00d71000.] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -2188,7 +2205,7 @@
         "period": 30,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 30,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -2204,7 +2221,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RUM — real-user INP p75 >200ms over 30m. Interaction latency is poor; check hydration cost + heavy client-side handlers. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='INP') > 200 over 30m (per tenant)] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
+      "description": "RUM \u2014 real-user INP p75 >200ms over 30m. Interaction latency is poor; check hydration cost + heavy client-side handlers. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='INP') > 200 over 30m (per tenant)] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -2227,7 +2244,7 @@
         "period": 30,
         "operator": ">=",
         "threshold": 1,
-        "frequency": 60,
+        "frequency": 30,
         "cron": "",
         "frequency_type": "minutes",
         "silence": 30,
@@ -2243,7 +2260,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RUM — real-user CLS p75 >0.1 over 30m. Layout shift is high; check images/embeds/fonts without reserved space. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='CLS') > 100 over 30m (per tenant) — value is scaled ×1000, so 100 == CLS 0.1] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
+      "description": "RUM \u2014 real-user CLS p75 >0.1 over 30m. Layout shift is high; check images/embeds/fonts without reserved space. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='CLS') > 100 over 30m (per tenant) \u2014 value is scaled \u00d71000, so 100 == CLS 0.1] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -2282,7 +2299,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RUM — real users reaching checkout but 0 completed purchases in 1h (≥5 begin_checkout, 0 purchase). The money path may be broken for real traffic — cross-check synthetic-checkout-critical. Runbook: docs/RUNBOOKS.md#checkout-broken  [intent: count(begin_checkout) >= 5 AND count(purchase) == 0 over 1h (any tenant)]  [note: Funnel drop from real-user events (begin_checkout → purchase, order_id_hash only — no PII). The real-traffic complement to the synthetic checkout-canary. The ≥5 floor avoids low-traffic false positives; tune once baseline volume is known.] [12-16: was a row rule on an `event` column that does not exist, so every run errored. The event name is action_target_name. Judged per tenant; one row = condition met. By clock hour, 09-19..11-05 traffic fires it 6 times.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
+      "description": "RUM \u2014 real users reaching checkout but 0 completed purchases in 1h (\u22655 begin_checkout, 0 purchase). The money path may be broken for real traffic \u2014 cross-check synthetic-checkout-critical. Runbook: docs/RUNBOOKS.md#checkout-broken  [intent: count(begin_checkout) >= 5 AND count(purchase) == 0 over 1h (any tenant)]  [note: Funnel drop from real-user events (begin_checkout \u2192 purchase, order_id_hash only \u2014 no PII). The real-traffic complement to the synthetic checkout-canary. The \u22655 floor avoids low-traffic false positives; tune once baseline volume is known.] [12-16: was a row rule on an `event` column that does not exist, so every run errored. The event name is action_target_name. Judged per tenant; one row = condition met. By clock hour, 09-19..11-05 traffic fires it 6 times.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
       "enabled": true,
       "tz_offset": 0
     }
