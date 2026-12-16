@@ -280,6 +280,8 @@ jobs:
         run: python3 scripts/test_promotion_scripts.py
       - name: Run Stripe Tax gate tests (GOL-2568 Gates 3/4 flip decision)
         run: python3 scripts/test_stripe_tax_gate.py
+      - name: Run nursery books gate tests (GOL-4185 / GOL-4247)
+        run: python3 scripts/test_books_gate.py
       - name: Run github-push doctor tests (GOL-2629 copy-paste contract)
         run: python3 scripts/test_github_push_doctor.py
       - name: Run provisioning script tests (CEO login + per-agent Projects roster + key mints)
