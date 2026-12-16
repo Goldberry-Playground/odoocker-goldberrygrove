@@ -98,6 +98,8 @@ After editing, re-run `make monitoring-setup` to upsert.
 
 Alerts are config-as-code in `openobserve/alerts.json`. Each alert references a monitor (or set of monitors) and a trigger condition. Severity (`warning` | `critical`) maps to Keep workflows (`workflows.yml`) which select the Discord channel.
 
+A rule's window (`period`) must be at least its `frequency`; otherwise it skips data between runs. `scripts/test_alert_cadence.py` enforces this. A rule whose data source is not running is `"enabled": false` with a `_disabled_reason`.
+
 After editing, `make monitoring-setup`.
 
 ## Editing Discord routing
