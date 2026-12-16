@@ -79,7 +79,10 @@ services:
       OTEL_SERVICE_NAME: odoo
       BEYLA_SERVICE_NAMESPACE: grove
       BEYLA_METRICS_INTERVAL: 30s
-      BEYLA_OTEL_METRICS_FEATURES: application,application_span
+      # `application` only. `application_span` adds traces_spanmetrics_* (one series
+      # per span name/status/instance, re-exported every interval): it filled the
+      # grove-obs disk on 2026-12-16 and nothing queried it. Spans are unaffected.
+      BEYLA_OTEL_METRICS_FEATURES: application
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
     networks:

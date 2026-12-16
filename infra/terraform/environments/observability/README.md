@@ -2,8 +2,9 @@
 
 Provisions the **separate observability plane** from the design spec (§4–6): a DO
 droplet running **OpenObserve + Keep**, isolated from the app plane so monitoring
-outlives an app outage. OpenObserve stores Parquet in **DO Spaces** (there's no
-shared MinIO here — that's the app plane).
+outlives an app outage. OpenObserve stores its data on the droplet's **local
+disk**, not in DO Spaces: `ZO_LOCAL_MODE_STORAGE` defaults to `disk`, and the
+`ZO_S3_*` values are unused until it is set to `s3`.
 
 ## Status — APPLIED 2026-07-11 (GOL-270)
 
@@ -26,9 +27,9 @@ Remaining before the rich alert layer produces signal: run `setup-monitoring.py`
 
 ## What it manages
 1. DO SSH key (CI, long-lived, obs-specific) + reference to the out-of-band admin key
-2. Obs droplet (via the shared `modules/droplet`), no attached volume (Parquet →
-   Spaces; Keep SQLite fits local disk)
-3. DO Spaces bucket `grove-openobserve-data` (OpenObserve Parquet storage)
+2. Obs droplet (via the shared `modules/droplet`), no attached block volume
+   (OpenObserve data and Keep SQLite are both on the root disk)
+3. DO Spaces bucket `grove-openobserve-data` (reserved for OpenObserve; not used yet)
 4. Firewall — SSH + Keep (3034) admin-only; OpenObserve (5080) admin **plus**
    `ingest_source_cidrs` (agenticos droplet `/32`) for cross-plane OTLP ingest
 5. cloud-init — Docker + the standalone `compose/docker-compose.obs.yml`
@@ -133,8 +134,9 @@ warning under Apply), which is the strongest argument for doing it.
 >   IP breaks until updated: the `rum_public_host` DNS record and any off-box
 >   OTLP shipper allow-listed by IP.
 > - **Keep's SQLite state is lost** — it lives in a local named volume, not on a
->   block volume (`volume_size_gb = 0`). OpenObserve's Parquet survives; it is in
->   Spaces.
+>   block volume (`volume_size_gb = 0`).
+> - **All OpenObserve data is lost** — telemetry plus the alerts, dashboards and
+>   users in `metadata.sqlite` are on the same root disk. Copy them off first.
 > - Observability blind spot for the rebuild window.
 >
 > Because of that, codified-after-the-fact changes (like the GOL-598 discord
@@ -205,6 +207,40 @@ OPENOBSERVE_ROOT_EMAIL=... OPENOBSERVE_ROOT_PASSWORD=... \
 KEEP_WEBHOOK_TOKEN=... DISCORD_WEBHOOK_WARNING=... DISCORD_WEBHOOK_CRITICAL=... \
 ./scripts/setup-monitoring.py
 ```
+
+## Disk growth and log rotation
+
+On 2026-12-16 the root disk filled up, OpenObserve stopped storing data, and the
+only visible symptom was a CPU alert. On any grove-obs alert, run `df -h /` first.
+
+Compose now sets log rotation and 90-day retention, but the live containers only
+pick those up when recreated. Until then, `compose/logrotate-docker` (installed
+as `/etc/logrotate.d/grove-docker`) rotates the container logs on the host.
+
+### Migrating OpenObserve data
+
+The container started on 2026-07-11 has **no volume**: its data is in the
+container's writable layer. `docker compose up`, `docker rm` or `--force-recreate`
+would delete it. Move it once, in a quiet window (ingest and alerting stop while
+it runs). Needs more free disk than the size of `/data`.
+
+```bash
+set -euo pipefail
+cd /etc/grove-obs
+C=grove-obs-openobserve-1
+docker stop -t 120 "$C"
+docker volume create grove-obs_openobserve-data
+V=$(docker volume inspect -f '{{.Mountpoint}}' grove-obs_openobserve-data)
+docker cp -a "$C:/data/." "$V/"
+# Stop here unless this prints "ok" and the copied size looks right.
+python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute('pragma integrity_check').fetchone()[0])" "$V/openobserve/db/metadata.sqlite"
+du -sh "$V"
+```
+
+Then install this repo's `docker-compose.obs.yml` in `/etc/grove-obs/` and run
+`docker compose --env-file .env -f docker-compose.obs.yml up -d openobserve`.
+To back out before that step, `docker start grove-obs-openobserve-1`. The first
+start with the new compose also applies the 90-day retention to existing data.
 
 ## Follow-ups (need live iteration / other work)
 - **Keep webhook/API published on `:8080` (GOL-279) — DONE.** `keep-backend` now

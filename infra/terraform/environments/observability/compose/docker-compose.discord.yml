@@ -16,6 +16,14 @@
 ###############################################################################
 name: grove-obs
 
+# json-file never rotates by default: OpenObserve's log alone reached 10 GB in five
+# months and helped fill the root disk on 2026-12-16.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
 networks:
   # Dedicated to this overlay (compose creates it as grove-obs_discord); both
   # services resolve each other by service DNS on it.
@@ -36,6 +44,7 @@ networks:
 services:
   discord-bridge:
     image: node@sha256:6c74791e557ce11fc957704f6d4fe134a7bc8d6f5ca4403205b2966bd488f6b3
+    logging: *default-logging
     restart: unless-stopped
     working_dir: /app
     command: ["node", "--experimental-strip-types", "server.ts"]
@@ -67,6 +76,7 @@ services:
 
   cloudflared:
     image: cloudflare/cloudflared@sha256:4f6655284ab3d252b7f28fedb19fe6c8fc82ee5b1295c20ac74d475e5398a52d
+    logging: *default-logging
     restart: unless-stopped
     command: ["tunnel", "--no-autoupdate", "run"]
     env_file:

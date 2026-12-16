@@ -57,10 +57,10 @@ routes:
 
 # OTLP metrics export → local collector. Endpoint/protocol are also set via env
 # in the compose service (OTEL_EXPORTER_OTLP_ENDPOINT/_PROTOCOL); env wins, this
-# documents the intent. `application` gives RED HTTP metrics; `application_span`
-# gives the trace spans that stitch into the Next.js → Odoo trace.
+# documents the intent. `application` gives RED HTTP metrics. Do not add
+# `application_span`: it emits traces_spanmetrics_* metrics (not the spans
+# themselves), which filled the grove-obs disk on 2026-12-16.
 otel_metrics_export:
   features:
     - application
-    - application_span
   interval: 30s
