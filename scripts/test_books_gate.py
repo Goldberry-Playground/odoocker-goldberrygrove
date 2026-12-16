@@ -166,7 +166,8 @@ class Verdicts(unittest.TestCase):
 class Flow(unittest.TestCase):
     """The order of operations, with the books script and the payment stubbed."""
 
-    def run_gate(self, apply=True, dry_exit=0, real_exit=0, dry_writes=False, after=None, start=None):
+    def run_gate(self, apply=True, dry_exit=0, real_exit=0, dry_writes=False, after=None, start=None,
+                 switch_fails=False):
         state = {"snap": start or snap()}
         self.calls = []
 
@@ -184,6 +185,12 @@ class Flow(unittest.TestCase):
         runner.nursery_id = NURSERY
         runner.snapshot = lambda: copy.deepcopy(state["snap"])
 
+        def set_provider(_pid, provider_state):
+            self.calls.append(provider_state)
+            if provider_state == "test" and switch_fails:
+                raise bg.stg.RpcError("The following fields must be filled: Publishable Key")
+        runner.set_provider = set_provider
+
         def pay(rebound, _snap):
             self.calls.append(("pay", rebound))
             return [bg.check("pay-link payment", bg.PASS)]
@@ -193,7 +200,11 @@ class Flow(unittest.TestCase):
 
     def test_clean_run_passes_and_pays_a_rebound_order(self):
         self.assertEqual(self.run_gate(), bg.PASS)
-        self.assertEqual(self.calls, ["dry", "apply", ("pay", {1, 2})])
+        self.assertEqual(self.calls, ["dry", "disabled", "apply", "test", ("pay", {1, 2})])
+
+    def test_provider_that_will_not_switch_back_on_fails_without_a_payment(self):
+        self.assertEqual(self.run_gate(switch_fails=True), bg.FAIL)
+        self.assertEqual(self.calls, ["dry", "disabled", "apply", "test"])
 
     def test_plan_never_applies(self):
         self.run_gate(apply=False)
@@ -207,8 +218,9 @@ class Flow(unittest.TestCase):
 
     def test_unclean_books_fail_without_a_payment(self):
         self.assertEqual(self.run_gate(real_exit=1), bg.FAIL)
+        self.assertEqual(self.calls, ["dry", "disabled", "apply"])  # left off, never paid
         self.assertEqual(self.run_gate(after=snap(foreign=False)), bg.FAIL)
-        self.assertEqual(self.calls, ["dry", "apply"])
+        self.assertEqual(self.calls, ["dry", "disabled", "apply", "test"])
 
     def test_moved_total_or_leftover_tax_fails(self):
         moved = snap(**CLEAN)
@@ -224,6 +236,36 @@ class Flow(unittest.TestCase):
 
     def test_second_run_is_inconclusive(self):
         self.assertEqual(self.run_gate(start=snap(**CLEAN)), bg.INCONCLUSIVE)
+
+
+class ProviderPreconditions(unittest.TestCase):
+    """A clone whose provider Odoo will not let anyone write to must be refused up front."""
+
+    def problems(self, **overrides):
+        provider = {"id": 24, "state": "test", "is_published": True, "company_id": [NURSERY, "n"],
+                    "stripe_secret_key": "rk_test_x", "stripe_publishable_key": "pk_test_x",
+                    **overrides}
+
+        class Rpc:
+            def execute(self, model, method, args, kwargs=None):
+                return dict.fromkeys(bg.FIELDS_USED[model]) if method == "fields_get" else 0
+
+        runner = bg.Runner(Rpc(), CLONE, "rk_test_x", "s", {})
+        rows = {"res.company": [{"id": NURSERY, "name": bg.NURSERY_NAME, "parent_id": False}],
+                "ir.config_parameter": [{"value": CLONE}], "payment.provider": [provider], "ir.mail_server": []}
+        runner.search = lambda model, *a, **k: rows[model]
+        return runner.preconditions()
+
+    def test_complete_provider_is_accepted(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_each_empty_key_is_named(self):
+        for key in bg.STRIPE_KEYS:
+            self.assertIn(key, " ".join(self.problems(**{key: False})))
+
+    def test_unpublished_or_live_provider_is_refused(self):
+        self.assertTrue(self.problems(is_published=False))
+        self.assertTrue(self.problems(state="enabled"))
 
 
 class CustomerPrivacy(unittest.TestCase):

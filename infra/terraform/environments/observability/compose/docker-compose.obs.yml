@@ -8,8 +8,8 @@
 # openobserve-data volume. The ZO_S3_* values are unused until
 # ZO_LOCAL_MODE_STORAGE=s3 is also set.
 #
-# WARNING: the container started on 2026-07-11 has no volume. Never recreate it
-# before copying its /data out: see "Migrating OpenObserve data" in the README.
+# That volume is on the droplet's root disk: it survives a container recreate,
+# but not a droplet replacement (see the README).
 #
 # The synthetic-runner / cost-bridge do NOT run here — they run on the app plane
 # and ship OTLP to this droplet's :5080 (see the observability env README for

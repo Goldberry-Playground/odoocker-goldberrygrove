@@ -17,6 +17,10 @@ layer was CACHED from the previous green run.
                      (docker-odoo.yml: ISO-week, #986), and the Security
                      Scans build passes a per-run one so a red scan means the
                      archive has no fix yet, never "the layer was cached".
+  upgrade-retried    A failed `apt-get upgrade` (index advertises a .deb the
+                     pool 404s, GOL-4287) re-runs update+upgrade on a fresh
+                     index instead of exiting 100 on the first try. Runs the
+                     RUN body under bash with apt-get/sleep/rm stubbed.
 
     python3 scripts/test_odoo_dockerfile_apt_cache_bust.py
 """
@@ -25,7 +29,10 @@ from __future__ import annotations
 
 import os
 import re
+import stat
+import subprocess
 import sys
+import tempfile
 import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -131,6 +138,37 @@ class OdooAptCacheBustTests(unittest.TestCase):
                         vals[0],
                         f"{rel}: {ARG_NAME} must contain {needle!r}, got {vals[0]!r}",
                     )
+
+    def test_upgrade_failure_is_retried_on_fresh_index(self) -> None:
+        _, run = self._apt_run()
+        body = run[len("RUN") :].strip()
+        with tempfile.TemporaryDirectory() as tmp:
+            stubs = {
+                # Fail `upgrade` exactly once, like a pool 404 on a skewed index.
+                "apt-get": '#!/bin/bash\necho "$1" >> "$STUB_LOG"\n'
+                'if [ "$1" = upgrade ] && [ ! -e "$STUB_LOG.once" ]; then\n'
+                '  : > "$STUB_LOG.once"; exit 100\nfi\nexit 0\n',
+                "sleep": "#!/bin/sh\nexit 0\n",
+                "rm": "#!/bin/sh\nexit 0\n",
+            }
+            for name, src in stubs.items():
+                path = os.path.join(tmp, name)
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(src)
+                os.chmod(path, os.stat(path).st_mode | stat.S_IEXEC)
+            log = os.path.join(tmp, "calls")
+            env = {**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}", "STUB_LOG": log, ARG_NAME: "t"}
+            proc = subprocess.run(
+                ["bash", "-o", "pipefail", "-c", body], env=env, capture_output=True, text=True
+            )
+            self.assertEqual(proc.returncode, 0, f"apt RUN did not recover from one upgrade failure: {proc.stderr}")
+            with open(log, encoding="utf-8") as fh:
+                calls = fh.read().split()
+        self.assertEqual(
+            calls[:5],
+            ["update", "upgrade", "update", "upgrade", "install"],
+            "a failed upgrade must re-run apt-get update (fresh index) before retrying",
+        )
 
 
 if __name__ == "__main__":

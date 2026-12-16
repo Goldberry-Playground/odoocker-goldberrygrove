@@ -76,28 +76,38 @@ RUN touch ${LOG_PATH} && chown odoo:odoo ${LOG_PATH}
 # least weekly instead of being served from the BuildKit cache forever.
 # Without it the upgrade never re-runs and Trivy reds the image on every
 # Debian/Ubuntu CVE fixed after the first cached build (run 42091218403).
+#
+# Index/pool skew (GOL-4287, GOL-4284): the mirror set can also serve a
+# noble-security index that advertises a version (python3.12 0ubuntu0.19)
+# whose .debs aren't in security.ubuntu.com's pool yet — `update` succeeds,
+# then `upgrade` 404s → exit 100 (runs 49849850897, 49854549817). So the
+# retry unit is update+upgrade+install together: on ANY failure purge the
+# lists, back off, and re-fetch an index that (with luck) matches its pool.
 ARG APT_CACHE_BUST=0
 # hadolint ignore=DL3008
 RUN set -eu; \
     echo "apt cache bust: ${APT_CACHE_BUST}"; \
     for attempt in 1 2 3 4 5; do \
-        if apt-get update -o Acquire::Retries=3; then break; fi; \
+        if apt-get update -o Acquire::Retries=3 \
+            && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+                -o Acquire::Retries=3 \
+            && DEBIAN_FRONTEND=noninteractive apt-get install -y \
+                --no-install-recommends -o Acquire::Retries=3 \
+                zip \
+                unzip \
+                git \
+                openssh-client \
+                patch; then \
+            break; \
+        fi; \
         if [ "$attempt" = 5 ]; then \
-            echo "apt-get update failed after 5 attempts" >&2; \
+            echo "apt update/upgrade/install failed after 5 attempts" >&2; \
             exit 100; \
         fi; \
-        echo "apt-get update failed (attempt $attempt/5); purging index, retrying"; \
+        echo "apt update/upgrade/install failed (attempt $attempt/5); purging index, retrying"; \
         rm -rf /var/lib/apt/lists/*; \
         sleep "$((attempt * 15))"; \
     done; \
-    DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -o Acquire::Retries=3; \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        -o Acquire::Retries=3 \
-        zip \
-        unzip \
-        git \
-        openssh-client \
-        patch; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/*
 
