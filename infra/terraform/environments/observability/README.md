@@ -213,34 +213,31 @@ KEEP_WEBHOOK_TOKEN=... DISCORD_WEBHOOK_WARNING=... DISCORD_WEBHOOK_CRITICAL=... 
 On 2026-12-16 the root disk filled up, OpenObserve stopped storing data, and the
 only visible symptom was a CPU alert. On any grove-obs alert, run `df -h /` first.
 
-Compose now sets log rotation and 90-day retention, but the live containers only
-pick those up when recreated. Until then, `compose/logrotate-docker` (installed
-as `/etc/logrotate.d/grove-docker`) rotates the container logs on the host.
+Compose sets log rotation and 90-day retention. The OpenObserve container picked
+both up on 2026-12-16; the other containers do so when next recreated. Until then
+`compose/logrotate-docker` (installed as `/etc/logrotate.d/grove-docker`) rotates
+their logs on the host.
 
-### Migrating OpenObserve data
-
-The container started on 2026-07-11 has **no volume**: its data is in the
-container's writable layer. `docker compose up`, `docker rm` or `--force-recreate`
-would delete it. Move it once, in a quiet window (ingest and alerting stop while
-it runs). Needs more free disk than the size of `/data`.
+**After freeing space, watch the write buffer for 10 minutes.** A full disk can
+leave the ingester retrying one batch forever, at about 160 MB a minute, while
+`/healthz` and new data both look fine:
 
 ```bash
-set -euo pipefail
-cd /etc/grove-obs
-C=grove-obs-openobserve-1
-docker stop -t 120 "$C"
-docker volume create grove-obs_openobserve-data
 V=$(docker volume inspect -f '{{.Mountpoint}}' grove-obs_openobserve-data)
-docker cp -a "$C:/data/." "$V/"
-# Stop here unless this prints "ok" and the copied size looks right.
-python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute('pragma integrity_check').fetchone()[0])" "$V/openobserve/db/metadata.sqlite"
-du -sh "$V"
+du -sm "$V/openobserve/wal"
+docker logs --since 5m grove-obs-openobserve-1 2>&1 | grep "Error persist memtable"
 ```
 
-Then install this repo's `docker-compose.obs.yml` in `/etc/grove-obs/` and run
-`docker compose --env-file .env -f docker-compose.obs.yml up -d openobserve`.
-To back out before that step, `docker start grove-obs-openobserve-1`. The first
-start with the new compose also applies the 90-day retention to existing data.
+If the error says `Failed to delete file ./data/openobserve/wal/logs/...wal: No
+such file or directory`, create an empty file at that exact path under `$V`. The
+batch then finishes on the next retry, with no restart.
+
+### Where OpenObserve data lives
+
+In the `grove-obs_openobserve-data` volume, on the root disk. It was moved there
+on 2026-12-16 (before that it sat in the container's writable layer), so
+recreating the container is now safe. `docker compose down -v`, deleting the
+volume, or replacing the droplet still destroys it.
 
 ## Follow-ups (need live iteration / other work)
 - **Keep webhook/API published on `:8080` (GOL-279) — DONE.** `keep-backend` now
