@@ -391,6 +391,36 @@ resource "digitalocean_app" "tenant" {
         }
       }
 
+      # Browser tracking (RUM -> grove-obs OpenObserve, GOL-2331), NURSERY
+      # ONLY. The root layout resolves these per request (grove-sites #1189,
+      # packages/analytics/src/config.ts), so a flip is a same-image redeploy.
+      # All omitted when var.nursery_rum_enabled is false: that is the rollback.
+      # TENANT_ID names the service grove-nursery; without it events land as
+      # grove-unknown and the per-tenant rum-* alerts cannot tell them apart.
+      dynamic "env" {
+        for_each = each.key == "nursery" && var.nursery_rum_enabled ? {
+          RUM_ENABLED = "true"
+          RUM_ENV     = "production"
+          TENANT_ID   = "nursery"
+          OO_RUM_SITE = "rum.gatheringatthegrove.com"
+        } : {}
+        content {
+          key   = env.key
+          value = env.value
+          scope = "RUN_TIME"
+        }
+      }
+
+      # Separate block: a sensitive value cannot be used in for_each.
+      dynamic "env" {
+        for_each = each.key == "nursery" && var.nursery_rum_enabled ? [1] : []
+        content {
+          key   = "OO_RUM_CLIENT_TOKEN"
+          value = var.oo_rum_client_token
+          scope = "RUN_TIME"
+        }
+      }
+
       # Shared Valkey data cache (GOL-3907, valkey.tf). Only for tenants in
       # var.storefront_cache_apps; the namespace is the tenant key so the
       # four apps never read each other's entries. VALKEY_URL carries the

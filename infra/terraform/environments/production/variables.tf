@@ -821,6 +821,22 @@ variable "nursery_checkout_hold" {
   default     = false
 }
 
+variable "nursery_rum_enabled" {
+  description = "true = emit the browser-tracking env (RUM_ENABLED, RUM_ENV, TENANT_ID, OO_RUM_SITE, OO_RUM_CLIENT_TOKEN; RUN_TIME) on the prod nursery app, so shoppers' page-speed and cart/checkout events reach grove-obs OpenObserve (GOL-2331). false = env omitted, tracker fully inert -- the rollback. Flip it here, not with a local -var: promote-storefronts applies the app from main on every train. Nursery only."
+  type        = bool
+  default     = true
+}
+
+variable "oo_rum_client_token" {
+  description = "OpenObserve RUM client token the nursery storefront hands to browsers. Publishable by design (it is in the page source and only allows sending RUM events), but kept out of this public repo. Read from TF_VAR_oo_rum_client_token (op://Grove Prod/odoocker/OO_RUM_CLIENT_TOKEN, in CI and in .env.op). REQUIRED, no default: a run that forgets to map it must fail, not silently turn tracking off. Must equal the token OpenObserve holds (GET /api/default/rumtoken)."
+  type        = string
+  sensitive   = true
+  validation {
+    condition     = length(trimspace(var.oo_rum_client_token)) > 0
+    error_message = "oo_rum_client_token is empty: map TF_VAR_oo_rum_client_token from op://Grove Prod/odoocker/OO_RUM_CLIENT_TOKEN."
+  }
+}
+
 # === Consult phase 2 E (GOL-3577) - grove-consult-prod, consult.tf ==========
 
 variable "consult_enabled" {

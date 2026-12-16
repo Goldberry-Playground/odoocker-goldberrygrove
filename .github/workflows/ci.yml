@@ -331,6 +331,8 @@ jobs:
         run: python3 scripts/test_train_preflight_credentials.py
       - name: Run prod publish-webhook wiring tests (guides publish, 2026-09-30 hotfix)
         run: python3 scripts/test_publish_webhook_prod_wired.py
+      - name: Run nursery RUM wiring tests (browser tracking survives every promote)
+        run: python3 scripts/test_nursery_rum_wired.py
       - name: Run grove-obs disk growth guard (span metrics, log rotation, retention, volume)
         run: python3 scripts/test_obs_disk_growth.py
       - name: Run order-card env wiring guard (grove-odoo-modules#408)
