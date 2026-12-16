@@ -516,6 +516,37 @@ variable "discord_shipping_webhook_url" {
   }
 }
 
+# Interactive order cards (GOL-1980 / GOL-4309; grove-odoo-modules#223 + #408).
+# grove_headless POSTs each new order to the Discord bridge's /orders/alert so
+# the bot posts the card with Mark shipped / hold / move buttons. Both default
+# empty => Odoo keeps the plain DISCORD_ORDERS_WEBHOOK_URL ping (inert). The
+# compose passthrough already exists; these render the values into
+# /etc/grove/.env on a rebuild. user_data is in ignore_changes, so merging this
+# does NOT touch the running droplet -- the live box gets the lines from
+# scripts/prod-order-cards-apply.sh (Josh runs it; agents cannot SSH-write prod).
+variable "order_alert_secret" {
+  description = "Shared secret Odoo sends in X-Order-Alert-Secret on POST <bridge>/orders/alert. MUST equal ORDER_ALERT_SECRET on the grove-discord-bridge App Platform app. 1P: op://Goldberry Grove - Admin/Grove Infra/order_alert_secret (single field feeds both sides so they cannot drift). Empty => order cards inert."
+  type        = string
+  sensitive   = true
+  default     = ""
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_-]*$", var.order_alert_secret))
+    error_message = "order_alert_secret must be empty or [A-Za-z0-9_-] only -- cloud-init writes it UNQUOTED into the bash-sourced /etc/grove/.env."
+  }
+}
+
+variable "discord_bridge_base_url" {
+  description = "Public origin of the grove-discord-bridge App Platform app (Odoo -> bridge), no trailing slash, e.g. https://grove-discord-bridge-zdgiz.ondigitalocean.app. Not a secret. Empty => order cards inert."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.discord_bridge_base_url == "" || can(regex("^https://[a-z0-9.-]+$", var.discord_bridge_base_url))
+    error_message = "discord_bridge_base_url must be empty or a bare https://<host> origin with no path and no trailing slash."
+  }
+}
+
 variable "discord_bot_token" {
   description = "Discord bot token with the Manage Events permission on the Grove guild (phase D, Train #5; GOL-3829 minted it, joins the December rotation batch). grove_calendar's 15-minute events cron creates/patches/deletes guild scheduled events with it; empty => the cron logs once at INFO and does nothing, and the digest webhook above keeps working without it. 1P: op://Grove Prod/odoocker/DISCORD_BOT_TOKEN. PROD ONLY -- QA never sets it, so QA can never write events to the real server."
   type        = string
