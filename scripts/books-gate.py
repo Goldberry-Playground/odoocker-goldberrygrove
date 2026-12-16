@@ -5,7 +5,7 @@ Runs grove-odoo-modules scripts/setup_books.py --company nursery against a
 neutralised clone of prod and judges the result independently of that script:
 
   1. dry run      exits 0 and changes nothing
-  2. apply        exits 0
+  2. apply        provider off, script exits 0, provider back on (prod's order)
   3. totals       every open nursery order keeps untaxed / tax / total to the cent
   4. taxes        no open nursery line still carries another company's tax
   5. routing      the nursery Stripe provider and its method line are nursery-owned
@@ -52,6 +52,7 @@ REFUSED_DOMAINS = ("gatheringatthegrove.com", "atthegrovenursery.com", "goldberr
 REFUSED_IPS = {"174.138.119.171", "138.197.44.60", "134.199.250.37"}
 # RFC 2606 reserved TLD: cannot receive mail.
 GATE_EMAIL = "books-gate@grove.invalid"
+STRIPE_KEYS = ("stripe_secret_key", "stripe_publishable_key")  # required by Odoo while the provider is on
 BOOKS_URL = ("https://raw.githubusercontent.com/Goldberry-Playground/grove-odoo-modules/"
              "{ref}/scripts/setup_books.py")
 
@@ -68,7 +69,8 @@ FIELDS_USED = {
     "account.journal": ["company_id"],
     "account.account": ["company_ids"],
     "account.payment.method.line": ["journal_id", "payment_account_id", "payment_provider_id"],
-    "payment.provider": ["code", "state", "is_published", "company_id", "journal_id", "stripe_secret_key"],
+    "payment.provider": ["code", "state", "is_published", "company_id", "journal_id", "stripe_secret_key",
+                         "stripe_publishable_key"],
     "payment.transaction": ["reference", "state", "payment_id", "provider_reference"],
     "account.payment": ["state", "company_id", "journal_id", "move_id", "amount"],
     "account.move": ["state", "company_id", "journal_id", "amount_tax", "amount_residual", "payment_state",
@@ -329,7 +331,7 @@ class Runner:
         self.nursery_id, self.company_ids = nursery[0]["id"], [c["id"] for c in companies]
         base = self.search("ir.config_parameter", [("key", "=", "web.base.url")], ["value"])
         providers = self.search("payment.provider", [("code", "=", "stripe")],
-                                ["state", "is_published", "company_id", "stripe_secret_key"])
+                                ["state", "is_published", "company_id", *STRIPE_KEYS])
         problems = clone_problems(
             self.url, base[0]["value"] if base else "", providers,
             self.rpc.execute("ir.cron", "search_count", [[("active", "=", True)]]),
@@ -342,7 +344,18 @@ class Runner:
         elif mine[0]["state"] != "test" or not mine[0]["is_published"]:
             problems.append(f"nursery Stripe provider {mine[0]['id']} must be in test mode and published, "
                             "or its pay link refuses customers")
+        else:
+            # Odoo refuses EVERY write to an active provider with one of these empty, so the books
+            # script would die on its journal repoint for a reason prod does not have.
+            empty = [f for f in STRIPE_KEYS if not mine[0][f]]
+            if empty:
+                problems.append(f"nursery Stripe provider {mine[0]['id']} has no {', '.join(empty)}; "
+                                "fill it with a test value")
         return problems
+
+    def set_provider(self, provider_id: int, state: str) -> None:
+        vals = {"state": state, **({"is_published": True} if state != "disabled" else {})}
+        self.rpc.execute("payment.provider", "write", [[provider_id], vals], {"context": self._ctx()})
 
     def snapshot(self) -> dict:
         nid = self.nursery_id
@@ -387,19 +400,31 @@ class Runner:
         if not apply or code or changed:
             return checks
 
+        # Prod's order: the provider is off while its journal moves, then switched back on. Turning
+        # it off and on also toggles payment methods and saved cards, so that is part of the proof.
+        provider_id = before["providers"][0]["id"]
+        self.set_provider(provider_id, "disabled")
         code = self.run_script(self.script, self.env, False)
+        switched_on = ""
+        if not code:
+            try:
+                self.set_provider(provider_id, "test")
+            except stg.RpcError as exc:
+                switched_on = str(exc)
         after = self.snapshot()
         moved = compare_totals(before["orders"], after["orders"])
         routing = routing_problems(after, self.nursery_id)
         checks += [
             check("real run", FAIL if code else PASS, f"exit {code}" if code else ""),
+            check("Stripe provider switched back on", FAIL if code or switched_on else PASS,
+                  switched_on or ("left off: the real run failed" if code else "")),
             check("order totals unchanged", FAIL if moved else PASS,
                   "; ".join(moved) or f"{len(before['orders'])} orders compared"),
             check("no line on another company's tax", FAIL if after["foreign"] else PASS,
                   f"{len(after['foreign'])} line(s) left" if after["foreign"] else ""),
             check("Stripe routing is nursery-owned", FAIL if routing else PASS, "; ".join(routing)),
         ]
-        if code or routing:
+        if code or routing or switched_on:
             return checks + [check("pay-link payment", FAIL, "not attempted: the books run is not clean")]
         # Only an order the script finished: one still holding a foreign tax would fail the invoice
         # for a reason the tax check has already reported.
