@@ -55,7 +55,9 @@ const hubApp = (envs, name = "grove-hub-prod") => ({
         name: "hub",
         envs: [
           { key: "ODOO_API_KEY", value: "unrelated", scope: "RUN_TIME" },
-          ...Object.entries(envs).map(([key, value]) => ({ key, value, scope: "RUN_TIME" })),
+          ...Object.entries(envs).map(([key, value]) =>
+            typeof value === "object" ? { key, scope: "RUN_TIME", ...value } : { key, value, scope: "RUN_TIME" },
+          ),
         ],
       },
     ],
@@ -72,6 +74,14 @@ const run = (payload) => {
   const r = spawnSync("bash", [script, input, out], { encoding: "utf8" });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr, env: readFileSync(out, "utf8") };
 };
+
+console.log("carries a SECRET env's EV[...] value through (GOL-4314)");
+{
+  const ev = "EV[1:fakekeyid:ZmFrZS1jaXBoZXJ0ZXh0]";
+  const r = run({ apps: [hubApp({ ...GOOD, GROVE_ASSETS_SECRET: { value: ev, type: "SECRET" } })] });
+  check("SECRET EV: exits 0", r.status === 0, `status ${r.status} ${r.stderr}`);
+  check("SECRET EV: hands the EV back unchanged", r.env.includes(`TF_VAR_grove_assets_secret=${ev}\n`), JSON.stringify(r.env));
+}
 
 console.log("carries live values through");
 for (const [label, payload] of [
@@ -105,7 +115,12 @@ const badCases = [
   ["the 2026-11-18 placeholder", { ...GOOD, GROVE_ASSETS_SECRET: "ci-promote-placeholder" }, "GROVE_ASSETS_SECRET"],
   ["any placeholder, case-insensitive", { ...GOOD, GROVE_ASSETS_KEY: "CI-Plan-PLACEHOLDER" }, "GROVE_ASSETS_KEY"],
   ["an empty value", { ...GOOD, GROVE_ASSETS_OPTIMIZE_TOKEN: "" }, "GROVE_ASSETS_OPTIMIZE_TOKEN"],
-  ["an encrypted EV[...] value", { ...GOOD, GROVE_ASSETS_SECRET: "EV[1:abc:def]" }, "GROVE_ASSETS_SECRET"],
+  ["an encrypted EV[...] value on a GENERAL env", { ...GOOD, GROVE_ASSETS_SECRET: "EV[1:abc:def]" }, "GROVE_ASSETS_SECRET"],
+  [
+    "an EV[...] value on an explicitly GENERAL env",
+    { ...GOOD, GROVE_ASSETS_SECRET: { value: "EV[1:abc:def]", type: "GENERAL" } },
+    "GROVE_ASSETS_SECRET",
+  ],
   ["a multi-line value", { ...GOOD, GROVE_ASSETS_KEY: "line1\nINJECTED=1" }, "GROVE_ASSETS_KEY"],
 ];
 for (const [label, envs, key] of badCases) {

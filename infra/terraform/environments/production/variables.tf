@@ -194,7 +194,7 @@ variable "tenant_image_tag" {
 }
 
 variable "grove_revalidate_secret" {
-  description = "Signed-webhook secret for grove-sites' /api/revalidate endpoint (all four apps share it). Rotates whenever this TF applies with a new value; consumers (Odoo webhooks, Ghost webhooks) need re-seeding when it changes. GENERAL (not SECRET) scope on the app, same provider-drift reason as odoo_api_keys. >=32 chars; generate with `openssl rand -hex 32`. Read from 1Password via TF_VAR_grove_revalidate_secret -- no default so a bare apply cannot ship a placeholder secret to prod."
+  description = "Signed-webhook secret for grove-sites' /api/revalidate endpoint (all four apps share it). Rotates whenever this TF applies with a new value; consumers (Odoo webhooks, Ghost webhooks) need re-seeding when it changes. App env type comes from secret-envs.tf (GOL-4314). >=32 chars; generate with `openssl rand -hex 32`. Read from 1Password via TF_VAR_grove_revalidate_secret -- no default so a bare apply cannot ship a placeholder secret to prod."
   type        = string
   sensitive   = true
   validation {
@@ -204,7 +204,7 @@ variable "grove_revalidate_secret" {
 }
 
 variable "odoo_api_keys" {
-  description = "Per-tenant Odoo API keys (bearer auth for authenticated /grove/api/v1 endpoints, e.g. order creation). Global-scope res.users.apikeys records minted on the PROD Odoo -- Odoo 19 bearer auth requires scope NULL keys. GENERAL (not SECRET) scope on the app: DO returns SECRET envs encrypted, so the provider re-diffs them every plan (upstream provider issues #869/#514) and would fire the nightly drift alert forever. The value lives in TF state regardless of type; state stays in the Spaces backend, never in the repo. Keys are revocable in Odoo (Settings -> Users -> API Keys). Read from TF_VAR_odoo_api_keys (op://Grove Prod/odoocker/ODOO_API_KEYS_TF_JSON, in CI and in .env.op). REQUIRED, no default: the old prod-stub default meant a run that forgot to map the var shipped a stub instead of failing (2026-10-19). OPTIONAL extra key `hub` (GOL-3495): when present it becomes ODOO_API_KEY on grove-hub-prod for the hub newsletter signup; when absent the hub env is omitted and the route answers 503 newsletter_not_configured (the safe gate). Mint on the prod Odoo with `TENANTS=hub scripts/mint_storefront_keys_shell.py` and MERGE into the existing JSON map."
+  description = "Per-tenant Odoo API keys (bearer auth for authenticated /grove/api/v1 endpoints, e.g. order creation). Global-scope res.users.apikeys records minted on the PROD Odoo -- Odoo 19 bearer auth requires scope NULL keys. App env type comes from secret-envs.tf (GOL-4314): SECRET when var.storefront_secret_envs is true, with a hash-guarded EV[...] pass-back so plans stay clean despite the provider re-diff bug (#869). The value lives in TF state regardless of type; state stays in the Spaces backend, never in the repo. Keys are revocable in Odoo (Settings -> Users -> API Keys). Read from TF_VAR_odoo_api_keys (op://Grove Prod/odoocker/ODOO_API_KEYS_TF_JSON, in CI and in .env.op). REQUIRED, no default: the old prod-stub default meant a run that forgot to map the var shipped a stub instead of failing (2026-10-19). OPTIONAL extra key `hub` (GOL-3495): when present it becomes ODOO_API_KEY on grove-hub-prod for the hub newsletter signup; when absent the hub env is omitted and the route answers 503 newsletter_not_configured (the safe gate). Mint on the prod Odoo with `TENANTS=hub scripts/mint_storefront_keys_shell.py` and MERGE into the existing JSON map."
   type        = map(string)
   sensitive   = true
   validation {
@@ -218,7 +218,7 @@ variable "odoo_api_keys" {
 }
 
 variable "ghost_content_keys" {
-  description = "Per-frontend Ghost Content API keys for the live blog.* hosts on the Track-1 blogs droplet. Read from TF_VAR_ghost_content_keys (op://Grove Prod/odoocker/GHOST_CONTENT_KEYS_TF_JSON, in CI and in .env.op). REQUIRED, no default: CI never mapped this var, so every promote shipped the old prod-stub default and every blog Content API call 401'd (found 2026-10-19). Content keys are read-only + rotatable in Ghost (Admin -> Settings -> Integrations), so GENERAL scope is fine."
+  description = "Per-frontend Ghost Content API keys for the live blog.* hosts on the Track-1 blogs droplet. Read from TF_VAR_ghost_content_keys (op://Grove Prod/odoocker/GHOST_CONTENT_KEYS_TF_JSON, in CI and in .env.op). REQUIRED, no default: CI never mapped this var, so every promote shipped the old prod-stub default and every blog Content API call 401'd (found 2026-10-19). Content keys are read-only + rotatable in Ghost (Admin -> Settings -> Integrations), so a leak is low-impact; still SECRET when var.storefront_secret_envs is true (secret-envs.tf)."
   type        = map(string)
   sensitive   = true
   validation {
@@ -363,8 +363,7 @@ variable "apex_cutover_live_keys" {
 # verified 2026-08-03 via `doctl apps spec get d5fa7795-...` that none of the
 # three were on grove-hub-prod, so /api/assets/optimize was returning 503
 # not_configured to every caller. These three variables are what put them there.
-# GENERAL (not SECRET) app scope for the same provider re-diff reason documented
-# on odoo_api_keys. No defaults, per grove_revalidate_secret's precedent: a bare
+# App env type comes from secret-envs.tf (GOL-4314). No defaults, per grove_revalidate_secret's precedent: a bare
 # apply must not be able to ship a placeholder credential to prod.
 
 variable "grove_assets_key" {
@@ -888,5 +887,27 @@ variable "storefront_cache_apps" {
   validation {
     condition     = alltrue([for a in var.storefront_cache_apps : contains(["goldberry", "ggg", "nursery", "hub"], a)])
     error_message = "storefront_cache_apps members must be goldberry, ggg, nursery or hub."
+  }
+}
+
+# ── Secret-class app envs (GOL-4314, secret-envs.tf) ────────────────────────
+variable "storefront_secret_envs" {
+  description = "When true, the secret-class envs listed in secret-envs.tf are type SECRET on App Platform (encrypted; the API and dashboard show only EV[...]). When false the type is left unset, as before, which App Platform treats as GENERAL (plaintext). Default false in prod until the QA pilot passes (GOL-4314): flipping it is its own PR, and the prod apply needs Josh's yes. While false every key stays GENERAL and the plan is unchanged."
+  type        = bool
+  default     = false
+}
+
+variable "app_secret_ciphertexts" {
+  description = "app key -> env key -> {ev, sha256, app_id}: the EV[...] ciphertext App Platform holds for a SECRET env, the sha256 of the plaintext it encrypts, and the app it belongs to. Written by scripts/capture_app_secret_ciphertexts.py after an apply, stored in 1Password by an admin. An entry is used only while its sha256 matches the current plaintext (see secret-envs.tf). Empty = send plaintext."
+  type = map(map(object({
+    ev     = string
+    sha256 = string
+    app_id = optional(string)
+  })))
+  sensitive = true
+  default   = {}
+  validation {
+    condition     = alltrue(flatten([for app, envs in var.app_secret_ciphertexts : [for k, e in envs : startswith(e.ev, "EV[") && length(e.sha256) == 64]]))
+    error_message = "app_secret_ciphertexts entries need an ev starting with EV[ and a 64-char hex sha256."
   }
 }
