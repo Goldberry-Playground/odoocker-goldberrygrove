@@ -19,9 +19,22 @@ name: Promote storefronts to production
 #
 # THE HUMAN GATE (read before wiring this up):
 # ---------------------------------------------------------------------------
-# The `promote` job runs under the `production` GitHub Environment. If that
-# Environment does not exist yet, or has no required reviewers configured,
-# THIS JOB RUNS UNATTENDED THE MOMENT IT'S TRIGGERED -- there is no gate.
+# The `gate` job runs under the `production` GitHub Environment, and `promote`
+# `needs: gate`, so nothing touches prod until that Environment is approved. If
+# the Environment does not exist yet, or has no required reviewers configured,
+# THE RUN PROCEEDS UNATTENDED THE MOMENT IT'S TRIGGERED -- there is no gate.
+#
+# Why a separate no-op `gate` job (GOL-2841): a run holds its concurrency group
+# for as long as it sits `waiting` on an Environment approval. When the lock was
+# workflow-level, one unapproved dispatch wedged prod-plan-guard's
+# `terraform-production` plan on every open prod-TF PR indefinitely. Now `gate`
+# waits for approval with NO lock, and `promote` takes the lock at job level
+# only after approval. `promote` carries no `environment:` of its own (that
+# would raise a second approval prompt); it reads the repo-level
+# OP_CI_SA_TOKEN -- the same secret prod-plan-guard's prod plan already uses.
+# Caveat (accepted by the board, GOL-2841): "Re-run failed jobs" re-runs
+# `promote` against the already-approved `gate` WITHOUT a fresh approval. To
+# get a fresh prompt, dispatch a new run instead.
 #
 # One-time setup (repo Settings, not something this workflow or an agent can
 # safely do on your behalf -- it's an access-control change):
@@ -60,11 +73,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # Shares the same lock group prod-plan-guard.yml uses -- a promotion apply
-  # must never race a plan or another apply against the same state.
-  group: terraform-production
-  cancel-in-progress: false
+# NO workflow-level concurrency (GOL-2841): the terraform-production lock lives
+# on the `promote` job so it is only acquired after the `gate` approval.
 
 jobs:
   # --- Resolve + validate the target build. No secrets, no prod access. -----
@@ -150,16 +160,36 @@ jobs:
             echo "Approving the \`production\` environment below will: bump the pin in the working tree + \`terraform apply\` it (targeted to the four storefront apps, plus the consult app when it exists -- see **Consult build** above for whether its pin moves), issue one \`doctl create-deployment\` per app, verify the build fingerprint against QA, notify Discord, and open a reconcile PR to bring committed \`main\` up to the promoted SHA (merge it to un-drift main)."
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # --- The gated work. Requires production Environment approval to start. ---
-  promote:
-    name: Promote (requires production environment approval)
+  # --- The human gate. No-op job; exists only to wait for approval. ---------
+  # Holds NO concurrency group, so an unapproved run blocks nothing (GOL-2841).
+  gate:
+    name: Approve production release
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     environment: production
-    # No job-level concurrency here: the workflow-level `concurrency` block
-    # already serializes the whole run on the terraform-production group, so a
-    # same-group job-level block would be redundant (GOL-1708 minor).
+    permissions: {}
+    steps:
+      - name: Approved
+        env:
+          TARGET_SHA: ${{ needs.prepare.outputs.target_sha }}
+        run: echo "production approved for target $TARGET_SHA"
+
+  # --- The gated work. Starts only after `gate` is approved. ----------------
+  promote:
+    name: Promote (requires production environment approval)
+    needs: [prepare, gate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # No `environment:` here -- see the header (GOL-2841): a second
+    # `environment: production` would ask for a second approval.
+
+    concurrency:
+      # Same lock group prod-plan-guard.yml uses -- a promotion apply must never
+      # race a plan or another apply against the same state. Job-level so it is
+      # taken only AFTER `gate` approval, never while waiting on a human.
+      group: terraform-production
+      cancel-in-progress: false
 
     permissions:
       contents: write      # push the reconcile branch (a feature branch, not protected main)
