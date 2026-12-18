@@ -95,13 +95,12 @@ jobs:
           TARGET: ${{ inputs.environment }}
         run: |
           set -euo pipefail
+          # Both droplets run one compose file from /etc/grove, rendered by cloud-init.
+          echo "deploy_dir=/etc/grove" >> "$GITHUB_OUTPUT"
+          echo "compose_args=--env-file /etc/grove/.env" >> "$GITHUB_OUTPUT"
           if [ "$TARGET" = "prod" ]; then
-            echo "deploy_dir=/opt/grove"                                                   >> "$GITHUB_OUTPUT"
-            echo "compose_args=-f docker-compose.yml -f docker-compose.override.grove.yml -f docker-compose.override.production.yml" >> "$GITHUB_OUTPUT"
             echo "odoo_url=https://odoo.gatheringatthegrove.com"                            >> "$GITHUB_OUTPUT"
           else
-            echo "deploy_dir=/etc/grove"                                                    >> "$GITHUB_OUTPUT"
-            echo "compose_args=--env-file /etc/grove/.env"                                  >> "$GITHUB_OUTPUT"
             echo "odoo_url=https://odoo.qa.gatheringatthegrove.com"                         >> "$GITHUB_OUTPUT"
           fi
 
