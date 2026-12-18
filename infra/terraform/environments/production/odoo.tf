@@ -258,6 +258,12 @@ resource "digitalocean_droplet" "odoo" {
     # rendering it here makes a rebuild reproduce it. user_data is in
     # ignore_changes (below), so landing this does NOT touch the running droplet.
     discord_shipping_webhook_url = var.discord_shipping_webhook_url
+    # Interactive order cards (GOL-1980 / GOL-4309): Odoo -> bridge /orders/alert.
+    # Both empty => inert (plain webhook ping). user_data is in ignore_changes,
+    # so landing this does NOT touch the running droplet; the live box gets the
+    # lines from scripts/prod-order-cards-apply.sh.
+    order_alert_secret      = var.order_alert_secret
+    discord_bridge_base_url = var.discord_bridge_base_url
     # Discord calendar (GOL-3831, grove-odoo-modules#395 phase C). grove_calendar
     # posts the Monday digest to EVENTS (falls back to the ops webhook above when
     # empty) and, from Train #5, syncs native guild events with BOT_TOKEN +
