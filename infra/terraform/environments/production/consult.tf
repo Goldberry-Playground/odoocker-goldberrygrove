@@ -136,7 +136,8 @@ resource "digitalocean_app" "consult" {
       # automatically; until then the lookup falls through to nursery.
       env {
         key   = "ODOO_API_KEY"
-        value = lookup(var.odoo_api_keys, "consult", var.odoo_api_keys["nursery"])
+        value = local.secret_env.consult.ODOO_API_KEY
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
