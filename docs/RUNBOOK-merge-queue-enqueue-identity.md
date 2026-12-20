@@ -315,6 +315,101 @@ not from inside a workflow using the default token, or you simply build another
 dead group. Confirm `enqueuer.login` is not `github-actions`, then check that the
 new group commit has a non-zero run count within ~60 s.
 
+## Stuck autofix head: restart the required checks (GOL-3337)
+
+**Symptom.** `ci-autofix.yml` pushed a `[ci-autofix]` commit with
+`GITHUB_TOKEN` (author `github-actions[bot]`). GitHub does not start workflows
+for that push. The `pull_request` runs on the new head (`CI`, `CI autofix`,
+`Required-checks audit`) park at `action_required` (older ones show `failure`)
+with **0 jobs**. The required contexts never report, so the PR sits at
+`mergeable_state: blocked` / "Expected — waiting for status".
+
+```bash
+REPO=Goldberry-Playground/<repo>
+PR=<number>
+SHA=$(gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid)
+gh api "repos/$REPO/actions/runs?head_sha=$SHA" \
+  -q '.workflow_runs[] | [.id, .name, .event, .conclusion, .actor.login] | @tsv'
+# stuck == CI / pull_request / action_required (or failure) / github-actions[bot]
+```
+
+**Board decision 2026-12-19:** no dedicated push App and no
+`MERGE_QUEUE_APP_*` pair. The `agenticos-developer` App has
+`Actions: Read & write` (GOL-4335). Its private key stays in the token broker;
+**never copy it into repo or org secrets.** Use a broker installation token,
+not `GITHUB_TOKEN` and not a workflow:
+
+```bash
+export GH_TOKEN=$(node /paperclip/agent-git/github-app-token.mjs token "$REPO")
+```
+
+### Fix: rerun the parked `pull_request` runs as the App (all repos)
+
+A rerun by the App starts the same `pull_request` workflow on the same head
+SHA, with the App as `triggering_actor`. It runs the PR's own workflow files,
+so nothing is bypassed. The new check-runs belong to the PR's own check suite,
+so they count in the PR's required-check rollup.
+
+```bash
+for RUN in $(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=pull_request" \
+    -q '.workflow_runs[] | select(.conclusion=="action_required" or .conclusion=="failure") | .id'); do
+  gh api -X POST "repos/$REPO/actions/runs/$RUN/rerun"     # 201 Created
+done
+```
+
+`gh run rerun` gives a misleading "workflow file may be broken" message on
+403. Use the REST call above to see the real status.
+
+**Proved 2026-12-19/20 on gom#494** (throwaway draft PR):
+- A real strand was reproduced. An unformatted probe file made `ci-autofix`
+  push `abbe4088` as `github-actions[bot]`. `CI` run 50557004620 parked at
+  `action_required` with 0 jobs.
+- `POST …/runs/50557004620/rerun` with the App token returned `201`. Within
+  45 s, attempt 2 was running 11 jobs with `triggering_actor:
+  agenticos-developer[bot]`.
+- The required rollup (`isRequired`) went to SUCCESS for all six required
+  contexts. The only remaining `BLOCKED` reasons were draft status and review.
+
+### Alternatives if the rerun is refused (no new credential)
+
+- **App empty commit**: `contents: write` only. App pushes fire
+  `pull_request: synchronize`, and the full suite starts in about 45 s.
+  ```bash
+  BRANCH=$(gh pr view "$PR" --repo "$REPO" --json headRefName -q .headRefName)
+  git clone --depth 1 --branch "$BRANCH" "https://github.com/$REPO.git" /tmp/rescue && cd /tmp/rescue
+  git commit --allow-empty -m "ci: restart required checks on stuck autofix head (GOL-3337)"
+  git -c credential.helper= \
+    -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+    push origin "HEAD:$BRANCH"
+  ```
+- **App close + reopen** of the PR (`gh pr close` / `gh pr reopen`). This
+  rescued gom#391 in November.
+
+### Do NOT rely on `workflow_dispatch` of `ci.yml` for this
+
+gom and odoocker have `workflow_dispatch` on `ci.yml`, and a dispatch does
+report every job on the head SHA. But the **PR's required-check rollup does not
+use it** when the PR already has a `pull_request` CI run on that head. On
+gom#494, dispatch run 50555059314 went fully green, but the rollup kept
+reading the (cancelled) `pull_request` runs and stayed `FAILURE`. The dispatch
+also shares the `pull_request` concurrency group, so it **cancels** any
+in-flight PR CI. A stuck autofix head always has a parked `pull_request` run,
+so use the rerun above. (grove-sites `ci.yml` / `perf-budget.yml` have no
+`workflow_dispatch` anyway.)
+
+### Confirm
+
+```bash
+gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){
+  mergeStateStatus commits(last:1){nodes{commit{statusCheckRollup{state contexts(first:100){nodes{
+  ... on CheckRun{name conclusion isRequired(pullRequestNumber:$n)}}}}}}}}}}' \
+  -F o=Goldberry-Playground -F r="${REPO#*/}" -F n="$PR" \
+  -q '.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[] | select(.isRequired) | [.name,.conclusion] | @tsv'
+```
+
+Every required context should show `SUCCESS`. After that, `mergeStateStatus`
+depends only on review and approval gates.
+
 ## The unattended sweep (GOL-3159)
 
 Everything above is per-incident. The standing prevention is
