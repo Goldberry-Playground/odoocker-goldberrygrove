@@ -27,7 +27,8 @@ def order(name="S1", state="sale", untaxed=100.0, tax=6.0):
             "amount_total": untaxed + tax}
 
 
-def snap(journal_co=FARM, acct=53, acct_co=FARM, foreign=True):
+def snap(journal_co=FARM, acct=53, acct_co=FARM, foreign=True, kind="asset_current", reconcile=True,
+         journal_accounts=()):
     lines = [{"id": 10, "order_id": [1, "S1"], "tax_ids": [10 if foreign else 21]},
              {"id": 11, "order_id": [2, "S2"], "tax_ids": [10 if foreign else 21]}]
     return {
@@ -37,6 +38,8 @@ def snap(journal_co=FARM, acct=53, acct_co=FARM, foreign=True):
         "method_lines": [{"id": 9, "journal_id": [16, "STRP"], "payment_account_id": acct and [acct, "x"],
                           "payment_provider_id": [24, "Stripe"]}],
         "journal_company": {16: journal_co}, "account_companies": {acct: [acct_co]} if acct else {},
+        "accounts": {acct: {"id": acct, "account_type": kind, "reconcile": reconcile}} if acct else {},
+        "journal_accounts": list(journal_accounts),
     }
 
 
@@ -109,6 +112,22 @@ class Routing(unittest.TestCase):
 
     def test_farm_account_53_on_a_nursery_journal_is_caught(self):
         self.assertIn("account 53", " ".join(bg.routing_problems(snap(journal_co=NURSERY), NURSERY)))
+
+    def test_square_clearing_on_the_nursery_is_caught(self):
+        # Train #7 prod (GOL-4368): the Stripe line debited SQR's default account "Square
+        # clearing" (101403). It is a nursery account, so a company-only check passed.
+        square_clearing = snap(**dict(CLEAN, acct=77, journal_accounts=[77]))
+        self.assertIn("account 77", " ".join(bg.routing_problems(square_clearing, NURSERY)))
+        self.assertIn("account 77", " ".join(bg.routing_problems(dict(square_clearing, journal_accounts=[]) | {
+            "accounts": {77: {"id": 77, "account_type": "asset_cash", "reconcile": False}}}, NURSERY)))
+
+    def test_outstanding_account_kind(self):
+        acct = {"id": 99, "account_type": "asset_current", "reconcile": True}
+        self.assertTrue(bg.is_outstanding_account(acct, []))
+        self.assertFalse(bg.is_outstanding_account(acct, [99]))
+        self.assertFalse(bg.is_outstanding_account(dict(acct, reconcile=False), []))
+        self.assertFalse(bg.is_outstanding_account(dict(acct, account_type="asset_cash"), []))
+        self.assertFalse(bg.is_outstanding_account({}, []))
 
     def test_no_account_no_line_no_provider(self):
         self.assertTrue(bg.routing_problems(snap(journal_co=NURSERY, acct=None), NURSERY))

@@ -602,6 +602,27 @@ Cloudflare fallback) and grove-odoo-modules `docs/books-runbook.md` (the
    is an operator script, so using a later commit does not move the module pin.
    The full step order, including when provider 24 goes back to `enabled`, is on
    GOL-4097.
+
+   **Then check the routing yourself, read-only (step 6b on the Train #7
+   manifest).** Over XML-RPC (prod read recipe, uid 12), all of these must hold:
+
+   1. Provider 24's `journal_id.company_id` is 3 (a nursery journal).
+   2. Every `account.payment.method.line` on a nursery journal has an empty
+      `payment_account_id`, or one that is **both**:
+      - **the right company:** company 3 is in the account's `company_ids`; and
+      - **the right kind:** `account_type == 'asset_current'` and
+        `reconcile == True`, and it is **not** any journal's
+        `default_account_id` or `suspense_account_id`.
+
+   The company check alone is not enough. At Train #7 (2026-12-21) the nursery
+   Stripe line debited "Square clearing" (code `101403`), the `default_account_id`
+   of the nursery `SQR` journal. That account is on company 3, so a company-only
+   check passed while Stripe receipts were landing in a bank clearing account
+   (GOL-4368). Run `setup_books.py` from a commit with gom#496 or later: its
+   built-in check applies the same kind rule (`is_outstanding_account`). The
+   books gate (`scripts/books-gate.py`, check 5) applies it on a prod clone. If
+   any check fails, stop with the hold ON and provider 24 `disabled`, and
+   escalate to Ada.
 6. **Hold OFF** only after step 5 is clean. Do not run `promote-storefronts.yml`
    or any other nursery-app apply while the hold is ON: those use `main`,
    where `nursery_checkout_hold` is `false`.
