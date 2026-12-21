@@ -13,7 +13,7 @@ not reconciled. The hold stops the charge from starting.
 |---|---|
 | Switch | `var.nursery_checkout_hold` (bool, default `false`), `infra/terraform/environments/production/variables.tf` |
 | What it sets | `CHECKOUT_HOLD=1` (RUN_TIME) on `digitalocean_app.tenant["nursery"]` only (`apps.tf`) |
-| What reads it | the grove-sites nursery app: `/api/checkout` and `/api/checkout/session` answer **503** `{"code":"checkout_paused"}` before calling Odoo, and the checkout page shows the paused copy with Pay disabled (grove-sites code, Ada) |
+| What reads it | the grove-sites nursery app: `/api/checkout` and `/api/checkout/session` answer **503** `{"code":"checkout_paused"}` (seen from outside as **504** with `x-do-orig-status: 503`; see Verify ON) before calling Odoo, and the checkout page shows the paused copy with Pay disabled (grove-sites code, Ada) |
 | Not affected | goldberry, GGG and hub apps (different resources), and the Odoo droplet |
 
 **Why it lives on the storefront and not in Odoo (board ruling, Josh 12-04):** the
@@ -87,14 +87,23 @@ minutes; the store stays up the whole time.
 
 ```bash
 # 1. The paused answer. A fake body is fine; the hold answers before it validates.
-curl -sS -o /dev/stderr -w '%{http_code}\n' -X POST https://atthegrovenursery.com/api/checkout/session \
-  -H 'Origin: https://atthegrovenursery.com' -H 'Content-Type: application/json' -d '{}'
-#   -> 503 and a body containing "checkout_paused"
+curl -sS -D - -o /dev/null -X POST https://atthegrovenursery.com/api/checkout/session \
+  -H 'Origin: https://atthegrovenursery.com' -H 'Content-Type: application/json' -d '{}' \
+  | grep -i -E '^HTTP/|^x-do-orig-status|^retry-after'
+#   -> HTTP/2 504, x-do-orig-status: 503, retry-after: 900
 # 2. Same for the draft-order route:
-curl -sS -o /dev/stderr -w '%{http_code}\n' -X POST https://atthegrovenursery.com/api/checkout \
-  -H 'Origin: https://atthegrovenursery.com' -H 'Content-Type: application/json' -d '{}'
-#   -> 503 checkout_paused
+curl -sS -D - -o /dev/null -X POST https://atthegrovenursery.com/api/checkout \
+  -H 'Origin: https://atthegrovenursery.com' -H 'Content-Type: application/json' -d '{}' \
+  | grep -i -E '^HTTP/|^x-do-orig-status|^retry-after'
+#   -> HTTP/2 504, x-do-orig-status: 503, retry-after: 900
 ```
+
+**From outside, the status is 504, not 503.** DigitalOcean's App Platform edge
+rewrites the app's 503 to a 504 and may replace the `checkout_paused` body. The
+app's own answer is in the headers: `x-do-orig-status: 503` and
+`retry-after: 900`. Both headers on both routes = hold ON. A bare 504 **without**
+`x-do-orig-status: 503` is a real gateway failure, not the hold. (Seen on the
+Train #7 promote, 2026-12-21.)
 
 3. Open `https://atthegrovenursery.com/checkout` with something in the cart. You
    should see the "nursery checkout is briefly paused" message and a disabled Pay
@@ -123,6 +132,14 @@ Do the GOL-4185 / GOL-4021 steps from the books runbook (grove-odoo-modules
 
 - `-u grove_schedule_f`
 - check that nursery `parent_id` IS NULL
+- **cancel the synthetic `cart-flow` cart** on the nursery company before
+  `setup_books.py`. The `cart-flow.hurl` journey adds a line to that day's
+  "Synthetic Canary" draft cart about once a minute, so its total moves under
+  the script's "every order total unchanged" guard. Find today's draft
+  `sale.order` for the synthetic customer on company 3 and cancel it (Train #7:
+  S11694, cancelled just before the run)
+- the operator user needs `account.group_account_user` (on Train #7 no user had
+  it; Josh's uid 8 was granted it on the day)
 - `setup_books.py --company nursery`
 - re-point the nursery Stripe provider and its payment method line to the company-3
   journal and account. `setup_books.py` does both, in any provider state, when run from a
@@ -148,7 +165,7 @@ doctl apps create-deployment "$(doctl apps list -o json | jq -r '.[] | select(.s
 ```
 
 To verify, run the same two curls. Both should now return **400**, a validation
-error for the empty body, not 503. Then the checkout page should show no paused
+error for the empty body, with no `x-do-orig-status: 503` header. Then the checkout page should show no paused
 copy and Pay should be enabled.
 
 ## Rollback / failure
@@ -156,7 +173,7 @@ copy and Pay should be enabled.
 - **Books steps fail (setup_books or the Stripe re-point):** leave the hold
   **ON**. Nursery stays paused and no money is captured until it is fixed. The
   detach can stay in place safely (it is idempotent).
-- **The flag-ON deploy fails, or the curls do not return 503:** do **not** start
+- **The flag-ON deploy fails, or the curls do not show `x-do-orig-status: 503`:** do **not** start
   `-u grove_schedule_f`. Use the edge fallback below, or put off the window.
 - **Edge fallback (click-op, Josh, Cloudflare dashboard):** in the
   `atthegrovenursery.com` zone, go to Security → WAF → Custom rules and add a
