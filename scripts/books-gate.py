@@ -8,7 +8,8 @@ neutralised clone of prod and judges the result independently of that script:
   2. apply        provider off, script exits 0, provider back on (prod's order)
   3. totals       every open nursery order keeps untaxed / tax / total to the cent
   4. taxes        no open nursery line still carries another company's tax
-  5. routing      the nursery Stripe provider and its method line are nursery-owned
+  5. routing      the nursery Stripe provider and its method line are nursery-owned, and
+                  the line's account is an outstanding account (not e.g. Square clearing)
   6. payment      an invoice paid through the real pay link posts to nursery books
 
 Plans only unless --apply is given. --apply changes the clone for good, so use a
@@ -46,6 +47,9 @@ USER_AGENT = "grove-books-gate/1.0"
 NURSERY_NAME = "At The Grove Nursery"
 OPEN_STATES = ["draft", "sent", "sale"]
 TAX_TOLERANCE = 0.02
+# What a payment-method line's outstanding account must be, besides nursery-owned.
+# Same rule as grove-odoo-modules setup_books.py is_outstanding_account (gom#496).
+OUTSTANDING_ACCOUNT_TYPE = "asset_current"
 # Never a target, by name or by address. Prod Odoo's reserved and droplet IPs and
 # QA's reserved IP; QA is refused because it cannot exercise the risk.
 REFUSED_DOMAINS = ("gatheringatthegrove.com", "atthegrovenursery.com", "goldberrygrove.farm")
@@ -66,8 +70,8 @@ FIELDS_USED = {
                    "invoice_status", "invoice_ids"],
     "sale.order.line": ["order_id", "tax_ids"],
     "account.tax": ["amount", "amount_type", "company_id"],
-    "account.journal": ["company_id"],
-    "account.account": ["company_ids"],
+    "account.journal": ["company_id", "default_account_id", "suspense_account_id"],
+    "account.account": ["company_ids", "account_type", "reconcile"],
     "account.payment.method.line": ["journal_id", "payment_account_id", "payment_provider_id"],
     "payment.provider": ["code", "state", "is_published", "company_id", "journal_id", "stripe_secret_key",
                          "stripe_publishable_key"],
@@ -157,6 +161,16 @@ def foreign_lines(lines: list, tax_company: dict, nursery_id: int) -> list:
             if any(tax_company.get(t) != nursery_id for t in ln.get("tax_ids") or [])]
 
 
+def is_outstanding_account(acct: dict, journal_accounts) -> bool:
+    """A reconcilable current asset that backs no journal as its default or suspense account.
+
+    A company check alone passed on prod at Train #7 (GOL-4368): the Stripe line debited
+    the SQR journal's "Square clearing" (101403), which is a nursery account.
+    """
+    return (acct.get("account_type") == OUTSTANDING_ACCOUNT_TYPE and bool(acct.get("reconcile"))
+            and acct.get("id") not in journal_accounts)
+
+
 def routing_problems(snap: dict, nursery_id: int) -> list:
     """What is still not nursery-owned on the path a pay-link payment takes."""
     problems = []
@@ -176,6 +190,9 @@ def routing_problems(snap: dict, nursery_id: int) -> list:
                 problems.append(f"method line {ln['id']} has no account, so its payments post no journal entry")
             elif nursery_id not in snap["account_companies"].get(acct, []):
                 problems.append(f"method line {ln['id']} uses account {acct}, which the nursery does not own")
+            elif not is_outstanding_account(snap["accounts"].get(acct, {}), snap["journal_accounts"]):
+                problems.append(f"method line {ln['id']} uses account {acct}, which is not an outstanding account "
+                                "(a reconcilable current asset that is no journal's default or suspense account)")
     return problems
 
 
@@ -376,10 +393,20 @@ class Runner:
             "providers": providers, "method_lines": method_lines,
             "journal_company": self.journal_company([m2o(p["journal_id"]) for p in providers]),
             "account_companies": self.account_companies([m2o(x["payment_account_id"]) for x in method_lines]),
+            "accounts": self.by_id("account.account", [m2o(x["payment_account_id"]) for x in method_lines],
+                                   ["account_type", "reconcile"]),
+            "journal_accounts": self.journal_accounts(),
         }
 
     def journal_company(self, ids) -> dict:
         return {i: m2o(j["company_id"]) for i, j in self.by_id("account.journal", ids, ["company_id"]).items()}
+
+    def journal_accounts(self) -> list:
+        """Every nursery journal's default and suspense account: never an outstanding account."""
+        journals = self.search("account.journal", [("company_id", "=", self.nursery_id)],
+                               ["default_account_id", "suspense_account_id"])
+        return sorted({m2o(j[f]) for j in journals for f in ("default_account_id", "suspense_account_id")}
+                      - {None})
 
     def account_companies(self, ids) -> dict:
         return {i: a["company_ids"] for i, a in self.by_id("account.account", ids, ["company_ids"]).items()}
