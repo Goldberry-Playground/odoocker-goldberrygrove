@@ -74,13 +74,14 @@ jobs:
 
           # Mirrors the real step's create-vs-edit branch exactly.
           if op item get "$CANARY_ITEM" --vault "$OP_WRITEBACK_VAULT" >/dev/null 2>&1; then
+            # </dev/null: CI stdin is a pipe, and op parses piped stdin as JSON.
             op item edit "$CANARY_ITEM" --vault "$OP_WRITEBACK_VAULT" \
-              "value[password]=${CANARY}" >/dev/null
+              "value[password]=${CANARY}" >/dev/null </dev/null
             echo "canary written (edit path)"
           else
             op item create --category="API Credential" \
               --title "$CANARY_ITEM" --vault "$OP_WRITEBACK_VAULT" \
-              "value[password]=${CANARY}" >/dev/null
+              "value[password]=${CANARY}" >/dev/null </dev/null
             echo "canary written (create path)"
           fi
           # Mark for cleanup even if the read below fails.

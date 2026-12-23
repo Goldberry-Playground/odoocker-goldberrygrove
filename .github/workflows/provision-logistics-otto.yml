@@ -273,13 +273,14 @@ jobs:
             exit 1
           fi
           if op item get "$OP_WRITEBACK_ITEM" --vault "$OP_WRITEBACK_VAULT" >/dev/null 2>&1; then
+            # </dev/null: CI stdin is a pipe, and op parses piped stdin as JSON.
             op item edit "$OP_WRITEBACK_ITEM" --vault "$OP_WRITEBACK_VAULT" \
-              "ODOO_API_KEY[password]=${ODOO_OTTO_KEY}" >/dev/null
+              "ODOO_API_KEY[password]=${ODOO_OTTO_KEY}" >/dev/null </dev/null
             echo "ODOO_API_KEY updated: op://${OP_WRITEBACK_VAULT}/${OP_WRITEBACK_ITEM}/ODOO_API_KEY"
           else
             op item create --category="API Credential" \
               --title "$OP_WRITEBACK_ITEM" --vault "$OP_WRITEBACK_VAULT" \
-              "ODOO_API_KEY[password]=${ODOO_OTTO_KEY}" >/dev/null
+              "ODOO_API_KEY[password]=${ODOO_OTTO_KEY}" >/dev/null </dev/null
             echo "ODOO_API_KEY created: op://${OP_WRITEBACK_VAULT}/${OP_WRITEBACK_ITEM}/ODOO_API_KEY"
           fi
 
