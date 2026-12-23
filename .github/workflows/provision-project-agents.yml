@@ -236,13 +236,14 @@ jobs:
             fi
             echo "::add-mask::$KEY"
             if op item get "$ITEM" --vault "$OP_WRITEBACK_VAULT" >/dev/null 2>&1; then
+              # </dev/null: CI stdin is a pipe, and op parses piped stdin as JSON.
               op item edit "$ITEM" --vault "$OP_WRITEBACK_VAULT" \
-                "ODOO_API_KEY[password]=${KEY}" "ODOO_LOGIN[text]=${LOGIN}" >/dev/null
+                "ODOO_API_KEY[password]=${KEY}" "ODOO_LOGIN[text]=${LOGIN}" >/dev/null </dev/null
               echo "updated op://${OP_WRITEBACK_VAULT}/${ITEM}/ODOO_API_KEY"
             else
               op item create --category="API Credential" \
                 --title "$ITEM" --vault "$OP_WRITEBACK_VAULT" \
-                "ODOO_API_KEY[password]=${KEY}" "ODOO_LOGIN[text]=${LOGIN}" >/dev/null
+                "ODOO_API_KEY[password]=${KEY}" "ODOO_LOGIN[text]=${LOGIN}" >/dev/null </dev/null
               echo "created op://${OP_WRITEBACK_VAULT}/${ITEM}/ODOO_API_KEY"
             fi
             KEY=""
