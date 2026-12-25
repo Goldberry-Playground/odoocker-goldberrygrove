@@ -13,7 +13,7 @@ variable "cloudflare_api_token" {
 }
 
 variable "github_token" {
-  description = "GitHub PAT with `repo` scope (or fine-grained: Actions+Secrets Read/Write) on var.github_secrets_repo."
+  description = "GitHub token with Actions:Secrets Read/Write on var.github_secrets_repo. Use an agenticos-developer App token (AgenticOS tools/gh-app-token.sh); GOL-4335 retired the PAT."
   type        = string
   sensitive   = true
 }

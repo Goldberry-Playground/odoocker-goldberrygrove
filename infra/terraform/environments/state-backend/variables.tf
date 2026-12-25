@@ -9,7 +9,7 @@ variable "do_token" {
 }
 
 variable "github_token" {
-  description = "GitHub PAT with Actions:Secrets Read+Write + Metadata:Read on var.github_secrets_repo (fine-grained), or classic with `repo` scope. Sourced from 1Password GoldberryGrove Infra/github_token."
+  description = "GitHub token with Actions:Secrets Read+Write on var.github_secrets_repo. Pass an agenticos-developer App token via TF_VAR_github_token (AgenticOS tools/gh-app-token.sh); GOL-4335 retired the 1Password github_token PAT."
   type        = string
   sensitive   = true
 }

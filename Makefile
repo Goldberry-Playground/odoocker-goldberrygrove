@@ -88,14 +88,23 @@ state-backend-init:
 state-backend-validate:
 	terraform -chdir=$(STATE_BACKEND_DIR) init -backend=false && terraform -chdir=$(STATE_BACKEND_DIR) validate
 
+# The github provider token is no longer in .env.op (GOL-4335 retired the PAT).
+# Fail with the fix instead of letting terraform prompt for the variable.
+.PHONY: state-backend-require-gh-token
+state-backend-require-gh-token:
+	@if [ -z "$$TF_VAR_github_token" ]; then \
+		echo "TF_VAR_github_token is not set. Pass an App token:"; \
+		echo '  TF_VAR_github_token=$$(<AgenticOS>/tools/gh-app-token.sh Goldberry-Playground/odoocker-goldberrygrove) make $(MAKECMDGOALS)'; \
+		exit 1; fi
+
 ## state-backend-plan  — Show planned changes (creds from 1Password via op run)
 .PHONY: state-backend-plan
-state-backend-plan:
+state-backend-plan: state-backend-require-gh-token
 	op run --env-file=$(STATE_BACKEND_DIR)/.env.op -- terraform -chdir=$(STATE_BACKEND_DIR) plan
 
 ## state-backend-apply  — Provision grove-tf-state bucket + Spaces key + GH secrets
 .PHONY: state-backend-apply
-state-backend-apply:
+state-backend-apply: state-backend-require-gh-token
 	op run --env-file=$(STATE_BACKEND_DIR)/.env.op -- terraform -chdir=$(STATE_BACKEND_DIR) apply -auto-approve
 
 ## state-backend-output  — Show outputs (bucket name, endpoint, synced GH secret names)
@@ -105,7 +114,7 @@ state-backend-output:
 
 ## state-backend-destroy CONFIRM=yes  — Tear down. WARNING: wipes all envs' TF state.
 .PHONY: state-backend-destroy
-state-backend-destroy:
+state-backend-destroy: state-backend-require-gh-token
 	@if [ "$(CONFIRM)" != "yes" ]; then \
 		echo "Refusing to destroy state-backend without CONFIRM=yes"; \
 		echo "WARNING: destroying grove-tf-state invalidates the state of bootstrap, sandbox, and production envs."; \
