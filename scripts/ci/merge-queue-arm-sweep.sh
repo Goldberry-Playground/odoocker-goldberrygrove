@@ -39,12 +39,12 @@
 #      has to be coarse (an executor that costs a whole agent run per fire, say),
 #      the honest framing is backlog drain, not wedge prevention.
 #
-# The thing that would make cadence a LATENCY knob instead of a CORRECTNESS knob
-# is removing the `GITHUB_TOKEN` enqueue from `auto-approve.yml` entirely, so
-# that arming is the only enqueue path. Then an unarmed PR just waits for the
-# next sweep instead of building a dead merge group, and even an hourly sweep is
-# wedge-free. That is tracked separately -- it is a `.github/**` change in three
-# repos and must not land before this sweep is actually running.
+# GOL-3164 made cadence a LATENCY knob instead of a CORRECTNESS knob IN THIS
+# REPO: `auto-approve.yml` no longer enqueues on `GITHUB_TOKEN`, so arming is
+# the only enqueue path. An unarmed PR waits (red auto-approve run + PR
+# comment) instead of building a dead merge group, and any cadence is
+# wedge-free. The catch-rate table above still describes a repo whose
+# auto-approve.yml has not had that change yet.
 #
 # WHERE IT RUNS
 #

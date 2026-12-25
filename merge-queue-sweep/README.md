@@ -93,12 +93,12 @@ loses real wedges. A fire costs ~2 API calls per repo against a 5000/hour
 installation-token budget.
 
 **Polling cannot reach 100%.** odoocker #813 was enqueued 1.6 minutes after it
-opened; no practical interval beats that reliably. The thing that would make
-cadence a *latency* knob instead of a *correctness* knob is removing the
-`GITHUB_TOKEN` enqueue from `auto-approve.yml`, so arming becomes the only
-enqueue path and an unarmed PR merely waits for the next sweep instead of
-wedging. That is tracked separately and must not land before this sweep is
-actually running.
+opened; no practical interval beats that reliably. GOL-3164 removed the
+`GITHUB_TOKEN` enqueue from this repo's `auto-approve.yml`, which makes cadence
+a *latency* knob instead of a *correctness* knob here: arming is the only
+enqueue path, and an unarmed PR waits (red auto-approve run + PR comment)
+instead of wedging. The table above still applies to any repo whose
+`auto-approve.yml` has not had that change yet.
 
 ## Alerting — two failures, two channels
 
