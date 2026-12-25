@@ -22,18 +22,22 @@ Apply it **once**, rarely touch it again.
 
 ## Prerequisites (one-time setup)
 
-Four credentials need to exist in 1Password under
+Three credentials need to exist in 1Password under
 **Goldberry Grove - Admin → GoldberryGrove Infra**:
 
 | Field | What it is | How to create |
 |---|---|---|
 | `do_token` (concealed) | DO API token with `spaces` (read, update) + `spaces_key` (create, create_credentials, read, update, delete) scopes | DO Cloud Panel → API → Tokens → Generate New Token → **Fully Scoped Access** → tick those 7 scopes |
-| `github_token` (concealed) | GitHub PAT — either classic with `repo` scope, OR fine-grained scoped to `Goldberry-Playground/odoocker-goldberrygrove` with **Actions: Secrets — Read and Write** + **Metadata: Read** | github.com/settings/personal-access-tokens/new → "Fine-grained" → repository access: only `odoocker-goldberrygrove` |
 | `spaces_bootstrap_access_key_id` (concealed) | "Plumbing" Spaces access key, used by the DO Terraform provider for bucket-level operations | DO Cloud Panel → API → Spaces Keys → Generate New Key → name `tf-provider-auth` → **All Buckets / Full Access** |
 | `spaces_bootstrap_secret_key` (concealed) | Companion secret to the above (DO shows it once at key generation) | Same flow as above; copy both fields from the one-time secret display before closing the dialog |
 
-The `do_token` and `github_token` likely already exist in your `GoldberryGrove Infra` item.
+The `do_token` likely already exists in your `GoldberryGrove Infra` item.
 The two `spaces_bootstrap_*` fields are new — see "Why two Spaces keys" below.
+
+The GitHub token is **not** in 1Password (GOL-4335 retired the `github_token`
+PAT). The GitHub provider takes a short-lived `agenticos-developer` App token
+(Actions: Secrets — Read and Write) from `TF_VAR_github_token`, minted with
+`tools/gh-app-token.sh` in the AgenticOS repo.
 
 ## Why two Spaces keys
 
@@ -55,8 +59,11 @@ From the **odoocker repo root**:
 make state-backend-init
 
 # Apply. The Makefile target wraps `op run` so secrets flow from 1Password
-# into TF_VAR_* env vars without ever materializing in shell history.
-make state-backend-apply
+# into TF_VAR_* env vars without ever materializing in shell history. The
+# GitHub App token (~1h life) is minted inline; plan/apply/destroy refuse to
+# run without it.
+TF_VAR_github_token=$(<AgenticOS>/tools/gh-app-token.sh Goldberry-Playground/odoocker-goldberrygrove) \
+  make state-backend-apply
 ```
 
 After apply, the bucket exists, the key is provisioned, and both
