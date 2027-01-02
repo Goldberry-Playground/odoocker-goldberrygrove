@@ -728,3 +728,25 @@ variable "valkey_operator_cidrs" {
     error_message = "valkey_operator_cidrs entries must be CIDRs (e.g. 203.0.113.7/32) and never 0.0.0.0/0."
   }
 }
+
+# ── Secret-class app envs (GOL-4314, secret-envs.tf) ────────────────────────
+variable "storefront_secret_envs" {
+  description = "When true, the secret-class envs listed in secret-envs.tf are type SECRET on App Platform (encrypted; the API and dashboard show only EV[...]). When false the type is left unset, as before, which App Platform treats as GENERAL (plaintext). On in QA: QA is the pilot for the prod flip (GOL-4314). QA apps are recreated every train, so QA runs without stored ciphertexts and a QA plan shows these envs as changed; nothing alerts on QA plans."
+  type        = bool
+  default     = true
+}
+
+variable "app_secret_ciphertexts" {
+  description = "app key -> env key -> {ev, sha256, app_id}: the EV[...] ciphertext App Platform holds for a SECRET env, the sha256 of the plaintext it encrypts, and the app it belongs to. Written by scripts/capture_app_secret_ciphertexts.py after an apply, stored in 1Password by an admin. An entry is used only while its sha256 matches the current plaintext (see secret-envs.tf). Empty = send plaintext."
+  type = map(map(object({
+    ev     = string
+    sha256 = string
+    app_id = optional(string)
+  })))
+  sensitive = true
+  default   = {}
+  validation {
+    condition     = alltrue(flatten([for app, envs in var.app_secret_ciphertexts : [for k, e in envs : startswith(e.ev, "EV[") && length(e.sha256) == 64]]))
+    error_message = "app_secret_ciphertexts entries need an ev starting with EV[ and a 64-char hex sha256."
+  }
+}

@@ -25,8 +25,8 @@
 #   - Ghost URLs  → the live blog.* hosts on the Track-1 blogs droplet
 #     (blogs.tf) instead of QA's example.com stubs.
 #   - Real per-tenant ODOO_API_KEY + shared GROVE_REVALIDATE_SECRET + real
-#     Ghost content keys, all GENERAL scope (provider re-diffs SECRET envs every
-#     plan — upstream #869/#514 — which would page the nightly drift alert).
+#     Ghost content keys. Their type (GENERAL or SECRET) comes from
+#     secret-envs.tf (GOL-4314), which explains the provider re-diff workaround.
 #   - No NEXT_PUBLIC_QA_BANNER (this is prod, not a QA sandbox).
 #   - instance_size_slug → pro tier (var.app_instance_size_slug, ADR-007 D6).
 #
@@ -103,7 +103,8 @@ resource "digitalocean_app" "hub" {
 
       env {
         key   = "HUB_GHOST_CONTENT_API_KEY"
-        value = var.ghost_content_keys["hub"]
+        value = local.secret_env.hub.HUB_GHOST_CONTENT_API_KEY
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -119,12 +120,13 @@ resource "digitalocean_app" "hub" {
       # {"hub": "..."} into op://Grove Prod/odoocker/ODOO_API_KEYS_TF_JSON --
       # never replace the three tenant keys. Rides the promote-storefronts
       # targeted apply. RUN_TIME: prebuilt GHCR image, per-request read.
-      # GENERAL, not SECRET, same provider re-diff reason as the tenant key.
+      # SECRET type via secret-envs.tf (GOL-4314).
       dynamic "env" {
         for_each = lookup(var.odoo_api_keys, "hub", "") != "" ? [1] : []
         content {
           key   = "ODOO_API_KEY"
-          value = var.odoo_api_keys["hub"]
+          value = local.secret_env.hub.ODOO_API_KEY
+          type  = local.secret_env_type
           scope = "RUN_TIME"
         }
       }
@@ -137,19 +139,20 @@ resource "digitalocean_app" "hub" {
       # BARE URL, no /slack suffix -- the package posts a Discord-native payload.
       env {
         key   = "CAPTURE_ALERT_WEBHOOK_URL"
-        value = var.discord_webhook_url
+        value = local.secret_env.hub.CAPTURE_ALERT_WEBHOOK_URL
+        type  = local.secret_env_type
         scope = "RUN_TIME"
       }
 
       # Shared Valkey data cache (GOL-3907, valkey.tf). Only when "hub" is in
       # var.storefront_cache_apps. VALKEY_URL is the cluster's rediss:// URI,
-      # which carries the password -- never print it. RUN_TIME + GENERAL for
-      # the same provider re-diff reason as ODOO_API_KEY.
+      # which carries the password -- never print it. RUN_TIME; SECRET type via secret-envs.tf (GOL-4314).
       dynamic "env" {
         for_each = contains(var.storefront_cache_apps, "hub") ? [1] : []
         content {
           key   = "VALKEY_URL"
-          value = digitalocean_database_cluster.valkey.uri
+          value = local.secret_env.hub.VALKEY_URL
+          type  = local.secret_env_type
           scope = "RUN_TIME"
         }
       }
@@ -164,10 +167,11 @@ resource "digitalocean_app" "hub" {
       }
 
       # Signed webhook secret so grove-sites' /api/revalidate can be poked by
-      # Odoo / Ghost on content change. GENERAL, not SECRET (see var docs).
+      # Odoo / Ghost on content change. SECRET type via secret-envs.tf (GOL-4314).
       env {
         key   = "GROVE_REVALIDATE_SECRET"
-        value = var.grove_revalidate_secret
+        value = local.secret_env.hub.GROVE_REVALIDATE_SECRET
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -175,23 +179,25 @@ resource "digitalocean_app" "hub" {
       # ADR-009 social/ re-host seam: Spaces upload credentials + the shared
       # bearer the discord-bridge presents on its forward call. RUN_TIME only --
       # the route reads these at request time, never during the Next build, so
-      # they stay out of the build environment. GENERAL (not SECRET) for the
-      # same provider re-diff reason documented on odoo_api_keys.
+      # they stay out of the build environment. SECRET type via secret-envs.tf (GOL-4314).
       env {
         key   = "GROVE_ASSETS_KEY"
-        value = var.grove_assets_key
+        value = local.secret_env.hub.GROVE_ASSETS_KEY
+        type  = local.secret_env_type
         scope = "RUN_TIME"
       }
 
       env {
         key   = "GROVE_ASSETS_SECRET"
-        value = var.grove_assets_secret
+        value = local.secret_env.hub.GROVE_ASSETS_SECRET
+        type  = local.secret_env_type
         scope = "RUN_TIME"
       }
 
       env {
         key   = "GROVE_ASSETS_OPTIMIZE_TOKEN"
-        value = var.grove_assets_optimize_token
+        value = local.secret_env.hub.GROVE_ASSETS_OPTIMIZE_TOKEN
+        type  = local.secret_env_type
         scope = "RUN_TIME"
       }
 
@@ -294,10 +300,11 @@ resource "digitalocean_app" "tenant" {
       }
 
       # Real per-tenant bearer key (global-scope res.users.apikeys on the prod
-      # Odoo). GENERAL, not SECRET (see var docs for the provider-drift reason).
+      # Odoo). SECRET type via secret-envs.tf (GOL-4314).
       env {
         key   = "ODOO_API_KEY"
-        value = var.odoo_api_keys[each.key]
+        value = local.secret_env[each.key].ODOO_API_KEY
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -305,7 +312,8 @@ resource "digitalocean_app" "tenant" {
       # signed webhook. Same value across all four apps.
       env {
         key   = "GROVE_REVALIDATE_SECRET"
-        value = var.grove_revalidate_secret
+        value = local.secret_env[each.key].GROVE_REVALIDATE_SECRET
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -318,7 +326,8 @@ resource "digitalocean_app" "tenant" {
       # GROVE_PUBLISH_WEBHOOK_SECRET_<TENANT> (cloud-init-odoo.yaml.tpl).
       env {
         key   = "GROVE_PUBLISH_WEBHOOK_SECRET"
-        value = var.grove_revalidate_secret
+        value = local.secret_env[each.key].GROVE_PUBLISH_WEBHOOK_SECRET
+        type  = local.secret_env_type
         scope = "RUN_TIME"
       }
 
@@ -330,7 +339,8 @@ resource "digitalocean_app" "tenant" {
 
       env {
         key   = "GHOST_CONTENT_KEY"
-        value = var.ghost_content_keys[each.key]
+        value = local.secret_env[each.key].GHOST_CONTENT_KEY
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -424,12 +434,13 @@ resource "digitalocean_app" "tenant" {
       # Shared Valkey data cache (GOL-3907, valkey.tf). Only for tenants in
       # var.storefront_cache_apps; the namespace is the tenant key so the
       # four apps never read each other's entries. VALKEY_URL carries the
-      # password -- never print it. RUN_TIME + GENERAL (provider re-diff).
+      # password -- never print it. RUN_TIME; secret-envs.tf.
       dynamic "env" {
         for_each = contains(var.storefront_cache_apps, each.key) ? [1] : []
         content {
           key   = "VALKEY_URL"
-          value = digitalocean_database_cluster.valkey.uri
+          value = local.secret_env[each.key].VALKEY_URL
+          type  = local.secret_env_type
           scope = "RUN_TIME"
         }
       }
@@ -449,7 +460,8 @@ resource "digitalocean_app" "tenant" {
         for_each = contains(local.capture_alert_tenants, each.key) ? [1] : []
         content {
           key   = "CAPTURE_ALERT_WEBHOOK_URL"
-          value = var.discord_webhook_url
+          value = local.secret_env[each.key].CAPTURE_ALERT_WEBHOOK_URL
+          type  = local.secret_env_type
           scope = "RUN_TIME"
         }
       }

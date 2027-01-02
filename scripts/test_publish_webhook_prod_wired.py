@@ -73,9 +73,22 @@ def test_sender_reaches_odoo():
 def test_receiver_has_secret():
     apps = _read("apps.tf")
     tenant = apps[apps.index('resource "digitalocean_app" "tenant"'):]
-    m = re.search(r'key\s*=\s*"GROVE_PUBLISH_WEBHOOK_SECRET"\s*\n\s*value\s*=\s*var\.(\w+)', tenant)
+    m = re.search(
+        r'key\s*=\s*"GROVE_PUBLISH_WEBHOOK_SECRET"\s*\n\s*value\s*=\s*'
+        r'(?:var\.(\w+)|local\.secret_env\[each\.key\]\.GROVE_PUBLISH_WEBHOOK_SECRET)',
+        tenant,
+    )
     assert m, "tenant apps do not set GROVE_PUBLISH_WEBHOOK_SECRET"
-    assert m.group(1) == SECRET_VAR, f"receiver secret is var.{m.group(1)}, expected var.{SECRET_VAR}"
+    var = m.group(1)
+    if var is None:
+        # GOL-4314: the value goes through local.secret_env (SECRET pass-back);
+        # the plaintext it resolves to is mapped per tenant in secret-envs.tf.
+        envs = _read("secret-envs.tf")
+        tenants = envs[envs.index("for k in keys(local.tenant_apps)"):]
+        mm = re.search(r"^\s*GROVE_PUBLISH_WEBHOOK_SECRET\s*=\s*var\.(\w+)\s*$", tenants, re.M)
+        assert mm, "secret-envs.tf does not map GROVE_PUBLISH_WEBHOOK_SECRET for tenant apps"
+        var = mm.group(1)
+    assert var == SECRET_VAR, f"receiver secret is var.{var}, expected var.{SECRET_VAR}"
 
 
 def test_same_secret_both_sides():

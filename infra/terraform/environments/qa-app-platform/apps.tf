@@ -94,11 +94,11 @@ resource "digitalocean_app" "hub" {
         scope = "RUN_AND_BUILD_TIME"
       }
 
-      # GENERAL, not SECRET, for the same provider-drift reason as
-      # GROVE_REVALIDATE_SECRET below (#869/#514). Read-only content key.
+      # Read-only content key; SECRET type via secret-envs.tf (GOL-4314).
       env {
         key   = "HUB_GHOST_CONTENT_API_KEY"
-        value = var.ghost_content_keys["hub"]
+        value = local.secret_env.hub.HUB_GHOST_CONTENT_API_KEY
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -113,13 +113,14 @@ resource "digitalocean_app" "hub" {
       # and MERGE the printed {"hub": "..."} into the existing
       # odoo_api_keys_tf_json field (op://Grove QA/Gather At the Grove QA Odoo)
       # -- never replace the three tenant keys. RUN_TIME: the image is prebuilt
-      # on GHCR and the route reads the key per request. GENERAL, not SECRET,
-      # for the same provider re-diff reason as the tenant ODOO_API_KEY.
+      # on GHCR and the route reads the key per request. 
+      # SECRET type via secret-envs.tf (GOL-4314).
       dynamic "env" {
         for_each = lookup(var.odoo_api_keys, "hub", "") != "" ? [1] : []
         content {
           key   = "ODOO_API_KEY"
-          value = var.odoo_api_keys["hub"]
+          value = local.secret_env.hub.ODOO_API_KEY
+          type  = local.secret_env_type
           scope = "RUN_TIME"
         }
       }
@@ -135,7 +136,8 @@ resource "digitalocean_app" "hub" {
         for_each = var.discord_ops_webhook_url != "" ? [1] : []
         content {
           key   = "CAPTURE_ALERT_WEBHOOK_URL"
-          value = var.discord_ops_webhook_url
+          value = local.secret_env.hub.CAPTURE_ALERT_WEBHOOK_URL
+          type  = local.secret_env_type
           scope = "RUN_TIME"
         }
       }
@@ -145,7 +147,8 @@ resource "digitalocean_app" "hub" {
       # -- never print it. Namespace keeps the hub's entries apart from the others.
       env {
         key   = "VALKEY_URL"
-        value = local.qa_valkey_url
+        value = local.secret_env.hub.VALKEY_URL
+        type  = local.secret_env_type
         scope = "RUN_TIME"
       }
 
@@ -158,12 +161,11 @@ resource "digitalocean_app" "hub" {
       # Signed webhook secret so grove-sites' /api/revalidate can be poked by
       # Odoo / Ghost when their content changes. Rotates whenever this TF
       # applies with a new var value. Sensitive: never printed by outputs.
-      # GENERAL, not SECRET, for the same drift reason as ODOO_API_KEY on
-      # the tenant apps (provider issues #869/#514: SECRET envs re-diff on
-      # every plan and would page the nightly drift alert).
+      # SECRET type via secret-envs.tf (GOL-4314).
       env {
         key   = "GROVE_REVALIDATE_SECRET"
-        value = var.grove_revalidate_secret
+        value = local.secret_env.hub.GROVE_REVALIDATE_SECRET
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -174,21 +176,22 @@ resource "digitalocean_app" "hub" {
       # var reads lazily inside a route handler (optimizeDepsFromEnv /
       # brandEntryDepsFromEnv via withConfig), so a missing/empty value fails
       # SAFE as a 503 "not_configured" -- never an open door -- rather than
-      # breaking the build. GENERAL (not SECRET) for the same DO-provider drift
-      # reason as GROVE_REVALIDATE_SECRET above (#869/#514).
+      # breaking the build. SECRET type via secret-envs.tf (GOL-4314).
       #
       # Env-var names are grove-sites' contract (spacesConfigFromEnv reads
       # GROVE_ASSETS_KEY/SECRET; the other GROVE_ASSETS_* have code defaults);
       # the TF var names mirror the 1Password `Grove Infra` field names.
       env {
         key   = "GROVE_ASSETS_KEY"
-        value = var.grove_assets_access_key_id
+        value = local.secret_env.hub.GROVE_ASSETS_KEY
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
       env {
         key   = "GROVE_ASSETS_SECRET"
-        value = var.grove_assets_secret_key
+        value = local.secret_env.hub.GROVE_ASSETS_SECRET
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -196,7 +199,8 @@ resource "digitalocean_app" "hub" {
       # Minted per GOL-293 and stored in 1Password `Grove Infra`.
       env {
         key   = "GROVE_ASSETS_OPTIMIZE_TOKEN"
-        value = var.grove_assets_optimize_token
+        value = local.secret_env.hub.GROVE_ASSETS_OPTIMIZE_TOKEN
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -206,7 +210,8 @@ resource "digitalocean_app" "hub" {
       # /api/assets/brand-entry endpoint returns 503 while /optimize still works.
       env {
         key   = "GROVE_BRAND_PR_TOKEN"
-        value = var.grove_brand_pr_token
+        value = local.secret_env.hub.GROVE_BRAND_PR_TOKEN
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -341,16 +346,15 @@ resource "digitalocean_app" "tenant" {
       }
 
       # Real per-tenant bearer key (global-scope res.users.apikeys on the
-      # QA Odoo). Deliberately GENERAL, not SECRET: DO returns SECRET envs
-      # encrypted, so the provider re-diffs them on every plan (upstream
-      # digitalocean provider issues #869/#514, still open at 2.92) --
-      # which would fire the nightly drift alert forever. The value lives
+      # QA Odoo). SECRET type via secret-envs.tf (GOL-4314); that file
+      # explains the provider re-diff workaround. The value lives
       # in TF state regardless of type; state stays in the Spaces backend,
       # never in the repo (see Grove Secrets Handling Policy). Keys are
       # revocable in Odoo (Settings -> Users -> API Keys).
       env {
         key   = "ODOO_API_KEY"
-        value = var.odoo_api_keys[each.key]
+        value = local.secret_env[each.key].ODOO_API_KEY
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -364,22 +368,22 @@ resource "digitalocean_app" "tenant" {
         scope = "RUN_AND_BUILD_TIME"
       }
 
-      # GENERAL, not SECRET, for the same provider-drift reason as
-      # ODOO_API_KEY above (#869/#514). Read-only content key.
+      # Read-only content key; SECRET type via secret-envs.tf (GOL-4314).
       env {
         key   = "GHOST_CONTENT_KEY"
-        value = each.value.ghost_content_key
+        value = local.secret_env[each.key].GHOST_CONTENT_KEY
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
       # Stripe restricted sandbox key (rk_test_, EOM-July QA checkout).
-      # GENERAL, not SECRET, same provider-drift rationale as ODOO_API_KEY
-      # (#869/#514) -- the value lives in TF state either way; state stays
+      # SECRET type via secret-envs.tf (GOL-4314). The value lives in TF state either way; state stays
       # in the Spaces backend, never the repo. Keys are RESTRICTED and
       # revocable in the Stripe sandbox dashboard.
       env {
         key   = "STRIPE_SECRET_KEY"
-        value = each.value.stripe_secret_key
+        value = local.secret_env[each.key].STRIPE_SECRET_KEY
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -388,7 +392,8 @@ resource "digitalocean_app" "tenant" {
       # means signature verification fails safe, endpoints stay inert).
       env {
         key   = "STRIPE_WEBHOOK_SECRET"
-        value = each.value.stripe_webhook_secret
+        value = local.secret_env[each.key].STRIPE_WEBHOOK_SECRET
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -397,12 +402,12 @@ resource "digitalocean_app" "tenant" {
       # its own deployment) WITHOUT requireEnv, so an empty value fails CLOSED
       # (receiver 401s every delivery) rather than crashing the app at boot.
       # Must byte-match the Odoo sender's GROVE_PUBLISH_WEBHOOK_SECRET_<TENANT>.
-      # GENERAL, not SECRET, for the same DO-provider drift reason as
-      # STRIPE_SECRET_KEY above (#869/#514). Provisioned by DevOps (Terra) --
+      # SECRET type via secret-envs.tf (GOL-4314). Provisioned by DevOps (Terra) --
       # goldberry was set live 2026-07-30; ggg/nursery empty until minted.
       env {
         key   = "GROVE_PUBLISH_WEBHOOK_SECRET"
-        value = each.value.publish_webhook_secret
+        value = local.secret_env[each.key].GROVE_PUBLISH_WEBHOOK_SECRET
+        type  = local.secret_env_type
         scope = "RUN_AND_BUILD_TIME"
       }
 
@@ -459,7 +464,8 @@ resource "digitalocean_app" "tenant" {
       # -- never print it. Namespace keeps each tenant's entries apart from the others.
       env {
         key   = "VALKEY_URL"
-        value = local.qa_valkey_url
+        value = local.secret_env[each.key].VALKEY_URL
+        type  = local.secret_env_type
         scope = "RUN_TIME"
       }
 
@@ -475,7 +481,8 @@ resource "digitalocean_app" "tenant" {
         for_each = contains(local.capture_alert_tenants, each.key) && var.discord_ops_webhook_url != "" ? [1] : []
         content {
           key   = "CAPTURE_ALERT_WEBHOOK_URL"
-          value = var.discord_ops_webhook_url
+          value = local.secret_env[each.key].CAPTURE_ALERT_WEBHOOK_URL
+          type  = local.secret_env_type
           scope = "RUN_TIME"
         }
       }

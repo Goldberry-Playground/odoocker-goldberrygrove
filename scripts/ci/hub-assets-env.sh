@@ -26,8 +26,10 @@
 # Values are never printed any other way.
 #
 # Fails closed (exit 1, nothing written) when the hub app is missing or any of
-# the three values is absent, empty, a placeholder, multi-line, or an encrypted
-# `EV[...]` blob. A hub that is already on a placeholder must be repaired by an
+# the three values is absent, empty, a placeholder, or multi-line. An encrypted
+# `EV[...]` value is carried through only from a `type: SECRET` env (GOL-4314):
+# App Platform keeps an EV it is handed back, so the apply leaves the secret
+# as it is. An EV on any other env type fails closed. A hub that is already on a placeholder must be repaired by an
 # operator apply first; promoting must not make that state permanent.
 
 set -euo pipefail
@@ -61,11 +63,13 @@ masks=""
 bad=0
 while IFS=: read -r env_key tf_var; do
   # Service-level envs win over app-level ones, as on App Platform.
-  value="$(jq -r --arg k "$env_key" '
-    ([.spec.services[]?.envs[]? | select(.key == $k) | .value]
-     + [.spec.envs[]? | select(.key == $k) | .value])
-    | map(select(. != null)) | .[0] // ""
+  env_json="$(jq -c --arg k "$env_key" '
+    ([.spec.services[]?.envs[]? | select(.key == $k and .value != null)]
+     + [.spec.envs[]? | select(.key == $k and .value != null)])
+    | .[0] // {}
   ' <<<"$hub")"
+  value="$(jq -r '.value // ""' <<<"$env_json")"
+  env_type="$(jq -r '.type // "GENERAL"' <<<"$env_json")"
 
   reason=""
   lower="$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')"
@@ -73,8 +77,8 @@ while IFS=: read -r env_key tf_var; do
     reason="is missing or empty"
   elif [[ "$lower" == *placeholder* ]]; then
     reason="is a placeholder"
-  elif [[ "$value" == EV\[* ]]; then
-    reason="is an encrypted EV[...] value (cannot be carried through)"
+  elif [[ "$value" == EV\[* && "$env_type" != "SECRET" ]]; then
+    reason="is an encrypted EV[...] value on a $env_type env (only a SECRET env's EV can be carried through)"
   elif [[ "$value" == *$'\n'* ]]; then
     reason="spans more than one line"
   fi
