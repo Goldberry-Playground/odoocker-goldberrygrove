@@ -2155,7 +2155,7 @@
       "query_condition": {
         "type": "sql",
         "conditions": null,
-        "sql": "SELECT service, visits, p75 FROM (SELECT service, count(*) AS visits, approx_percentile_cont(CAST(context_value AS DOUBLE), 0.75) AS p75 FROM \"_rumdata\" WHERE type = 'action' AND action_target_name = 'web_vitals' AND context_metric = 'LCP' GROUP BY service) t WHERE visits >= 20 AND p75 > 2500",
+        "sql": "SELECT service, visits, p75 FROM (SELECT service, count(*) AS visits, approx_percentile_cont(CAST(context_value AS DOUBLE), 0.75) AS p75 FROM \"_rumdata\" WHERE type = 'action' AND action_target_name = 'web_vitals' AND context_metric = 'LCP' AND session_id NOT IN (SELECT session_id FROM \"_rumdata\" WHERE type = 'view' AND device_time_zone = 'UTC' AND session_id IS NOT NULL) GROUP BY service) t WHERE visits >= 20 AND p75 > 2500",
         "promql": null,
         "promql_condition": null,
         "aggregation": null,
@@ -2182,7 +2182,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RUM \u2014 real-user LCP p75 >2.5s over 30m. Largest Contentful Paint is slow; check hero/image payloads + Odoo BFF latency. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='LCP') > 2500 over 30m (per tenant)]  [note: Real User Monitoring from @grove/analytics (grove-sites). web_vitals events are emitted to OpenObserve RUM via addAction with {metric, value, rating}. CLS value is scaled \u00d71000.] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
+      "description": "RUM \u2014 real-user LCP p75 >2.5s over 30m. Largest Contentful Paint is slow; check hero/image payloads + Odoo BFF latency. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='LCP') > 2500 over 30m (per tenant)]  [note: Real User Monitoring from @grove/analytics (grove-sites). web_vitals events are emitted to OpenObserve RUM via addAction with {metric, value, rating}. CLS value is scaled \u00d71000.] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).] [01-01: synthetic monitor sessions are left out. About 99% of sessions are the device monitors, which run on CI runners set to UTC; no shopper browser in 12-21..01-01 reported UTC. A session with a view row in this window whose device_time_zone is 'UTC' is not counted. Interim: switch to the tag from GOL-4415 once its column exists in _rumdata.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -2194,7 +2194,7 @@
       "query_condition": {
         "type": "sql",
         "conditions": null,
-        "sql": "SELECT service, visits, p75 FROM (SELECT service, count(*) AS visits, approx_percentile_cont(CAST(context_value AS DOUBLE), 0.75) AS p75 FROM \"_rumdata\" WHERE type = 'action' AND action_target_name = 'web_vitals' AND context_metric = 'INP' GROUP BY service) t WHERE visits >= 20 AND p75 > 200",
+        "sql": "SELECT service, visits, p75 FROM (SELECT service, count(*) AS visits, approx_percentile_cont(CAST(context_value AS DOUBLE), 0.75) AS p75 FROM \"_rumdata\" WHERE type = 'action' AND action_target_name = 'web_vitals' AND context_metric = 'INP' AND session_id NOT IN (SELECT session_id FROM \"_rumdata\" WHERE type = 'view' AND device_time_zone = 'UTC' AND session_id IS NOT NULL) GROUP BY service) t WHERE visits >= 20 AND p75 > 200",
         "promql": null,
         "promql_condition": null,
         "aggregation": null,
@@ -2221,7 +2221,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RUM \u2014 real-user INP p75 >200ms over 30m. Interaction latency is poor; check hydration cost + heavy client-side handlers. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='INP') > 200 over 30m (per tenant)] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
+      "description": "RUM \u2014 real-user INP p75 >200ms over 30m. Interaction latency is poor; check hydration cost + heavy client-side handlers. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='INP') > 200 over 30m (per tenant)] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).] [01-01: synthetic monitor sessions are left out. About 99% of sessions are the device monitors, which run on CI runners set to UTC; no shopper browser in 12-21..01-01 reported UTC. A session with a view row in this window whose device_time_zone is 'UTC' is not counted. Interim: switch to the tag from GOL-4415 once its column exists in _rumdata.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -2233,7 +2233,7 @@
       "query_condition": {
         "type": "sql",
         "conditions": null,
-        "sql": "SELECT service, visits, p75 FROM (SELECT service, count(*) AS visits, approx_percentile_cont(CAST(context_value AS DOUBLE), 0.75) AS p75 FROM \"_rumdata\" WHERE type = 'action' AND action_target_name = 'web_vitals' AND context_metric = 'CLS' GROUP BY service) t WHERE visits >= 20 AND p75 > 100",
+        "sql": "SELECT service, visits, p75 FROM (SELECT service, count(*) AS visits, approx_percentile_cont(CAST(context_value AS DOUBLE), 0.75) AS p75 FROM \"_rumdata\" WHERE type = 'action' AND action_target_name = 'web_vitals' AND context_metric = 'CLS' AND session_id NOT IN (SELECT session_id FROM \"_rumdata\" WHERE type = 'view' AND device_time_zone = 'UTC' AND session_id IS NOT NULL) GROUP BY service) t WHERE visits >= 20 AND p75 > 100",
         "promql": null,
         "promql_condition": null,
         "aggregation": null,
@@ -2260,7 +2260,7 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RUM \u2014 real-user CLS p75 >0.1 over 30m. Layout shift is high; check images/embeds/fonts without reserved space. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='CLS') > 100 over 30m (per tenant) \u2014 value is scaled \u00d71000, so 100 == CLS 0.1] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
+      "description": "RUM \u2014 real-user CLS p75 >0.1 over 30m. Layout shift is high; check images/embeds/fonts without reserved space. Runbook: docs/RUNBOOKS.md#rum-web-vitals  [intent: p75(web_vitals.value where metric='CLS') > 100 over 30m (per tenant) \u2014 value is scaled \u00d71000, so 100 == CLS 0.1] [12-16: was a row rule on a `value` column that does not exist, so every run errored. Event props land in context_* and context_value is text, hence the cast. One row per tenant over the limit; min 20 visits per window: on 09-19..11-05 nursery traffic that fires LCP 5, INP 1, CLS 1 times, against 111/88/86 with no minimum.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).] [01-01: synthetic monitor sessions are left out. About 99% of sessions are the device monitors, which run on CI runners set to UTC; no shopper browser in 12-21..01-01 reported UTC. A session with a view row in this window whose device_time_zone is 'UTC' is not counted. Interim: switch to the tag from GOL-4415 once its column exists in _rumdata.]",
       "enabled": true,
       "tz_offset": 0
     },
@@ -2272,7 +2272,7 @@
       "query_condition": {
         "type": "sql",
         "conditions": null,
-        "sql": "SELECT service, started, completed FROM (SELECT service, sum(CASE WHEN action_target_name = 'begin_checkout' THEN 1 ELSE 0 END) AS started, sum(CASE WHEN action_target_name = 'purchase' THEN 1 ELSE 0 END) AS completed FROM \"_rumdata\" WHERE type = 'action' AND action_target_name IN ('begin_checkout', 'purchase') GROUP BY service) t WHERE started >= 5 AND completed = 0",
+        "sql": "SELECT service, started, completed FROM (SELECT service, sum(CASE WHEN action_target_name = 'begin_checkout' THEN 1 ELSE 0 END) AS started, sum(CASE WHEN action_target_name = 'purchase' THEN 1 ELSE 0 END) AS completed FROM \"_rumdata\" WHERE type = 'action' AND action_target_name IN ('begin_checkout', 'purchase') AND session_id NOT IN (SELECT session_id FROM \"_rumdata\" WHERE type = 'view' AND device_time_zone = 'UTC' AND session_id IS NOT NULL) GROUP BY service) t WHERE started >= 5 AND completed = 0",
         "promql": null,
         "promql_condition": null,
         "aggregation": null,
@@ -2299,7 +2299,85 @@
         "tenant": "shared"
       },
       "row_template": "",
-      "description": "RUM \u2014 real users reaching checkout but 0 completed purchases in 1h (\u22655 begin_checkout, 0 purchase). The money path may be broken for real traffic \u2014 cross-check synthetic-checkout-critical. Runbook: docs/RUNBOOKS.md#checkout-broken  [intent: count(begin_checkout) >= 5 AND count(purchase) == 0 over 1h (any tenant)]  [note: Funnel drop from real-user events (begin_checkout \u2192 purchase, order_id_hash only \u2014 no PII). The real-traffic complement to the synthetic checkout-canary. The \u22655 floor avoids low-traffic false positives; tune once baseline volume is known.] [12-16: was a row rule on an `event` column that does not exist, so every run errored. The event name is action_target_name. Judged per tenant; one row = condition met. By clock hour, 09-19..11-05 traffic fires it 6 times.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).]",
+      "description": "RUM \u2014 real users reaching checkout but 0 completed purchases in 1h (\u22655 begin_checkout, 0 purchase). The money path may be broken for real traffic \u2014 cross-check synthetic-checkout-critical. Runbook: docs/RUNBOOKS.md#checkout-broken  [intent: count(begin_checkout) >= 5 AND count(purchase) == 0 over 1h (any tenant)]  [note: Funnel drop from real-user events (begin_checkout \u2192 purchase, order_id_hash only \u2014 no PII). The real-traffic complement to the synthetic checkout-canary. The \u22655 floor avoids low-traffic false positives; tune once baseline volume is known.] [12-16: was a row rule on an `event` column that does not exist, so every run errored. The event name is action_target_name. Judged per tenant; one row = condition met. By clock hour, 09-19..11-05 traffic fires it 6 times.] [No RUM data since the 11-05 promote: the storefronts ship the tracker off until RUM_ENABLED/OO_RUM_* are set at runtime (GOL-2331).] [01-01: synthetic monitor sessions are left out. About 99% of sessions are the device monitors, which run on CI runners set to UTC; no shopper browser in 12-21..01-01 reported UTC. A session with a view row in this window whose device_time_zone is 'UTC' is not counted. Interim: switch to the tag from GOL-4415 once its column exists in _rumdata.]",
+      "enabled": true,
+      "tz_offset": 0
+    },
+    {
+      "name": "rum-checkout-refusal-warning",
+      "stream_type": "logs",
+      "stream_name": "_rumdata",
+      "is_real_time": false,
+      "query_condition": {
+        "type": "sql",
+        "conditions": null,
+        "sql": "SELECT resource_url, resource_status_code, count(DISTINCT session_id) AS sessions, count(DISTINCT resource_id) AS calls FROM \"_rumdata\" WHERE type = 'resource' AND service = 'grove-nursery' AND resource_status_code >= 400 AND (resource_url LIKE '%atthegrovenursery.com/api/cart/quote%' OR ((resource_url LIKE '%atthegrovenursery.com/api/checkout' OR resource_url LIKE '%atthegrovenursery.com/api/checkout?%' OR resource_url LIKE '%atthegrovenursery.com/api/checkout/session%') AND resource_status_code NOT IN (503, 504))) AND session_id NOT IN (SELECT session_id FROM \"_rumdata\" WHERE type = 'view' AND device_time_zone = 'UTC' AND session_id IS NOT NULL) GROUP BY resource_url, resource_status_code",
+        "promql": null,
+        "promql_condition": null,
+        "aggregation": null,
+        "vrl_function": null,
+        "search_event_type": null
+      },
+      "trigger_condition": {
+        "period": 15,
+        "operator": ">=",
+        "threshold": 1,
+        "frequency": 5,
+        "cron": "",
+        "frequency_type": "minutes",
+        "silence": 30,
+        "timezone": "UTC",
+        "tolerance_in_secs": null
+      },
+      "destinations": [
+        "keep-webhook"
+      ],
+      "context_attributes": {
+        "severity": "warning",
+        "runbook_key": "checkout-broken",
+        "tenant": "nursery"
+      },
+      "row_template": "",
+      "description": "RUM - a shopper's browser got a 4xx/5xx from the nursery checkout path (/api/cart/quote, /api/checkout or /api/checkout/session on atthegrovenursery.com, apex or www). The shopper saw an error instead of a shipping quote or the pay page. Look up the session in _rumdata (type = 'resource', resource_status_code >= 400) and the matching Odoo request. Runbook: docs/RUNBOOKS.md#checkout-broken  [intent: any non-synthetic session with a 4xx/5xx on those three routes in the last 15m; one row per route and status]  [why: on 2026-12-31 01:02Z a shopper got /api/cart/quote 400 three times (no planting zone for the ZIP), tried again at 01:50Z, and nothing alerted. Replayed in its own windows on 12-21..01-02 (3,286 runs): fires for those two sessions and nothing else.]  [hold: 503 and 504 on /api/checkout and /api/checkout/session are NOT counted. With the nursery checkout hold on (standing since 2027-01-01) those routes answer 503 checkout_paused, which the App Platform edge shows the browser as 504; RUM records only the status code, so the hold and a real gateway error look the same here. When the hold comes off, take 503/504 out of the exclusion (docs/RUNBOOK-nursery-checkout-hold.md, Flag OFF).]  [/api/checkout/promo is not covered: it returns 400 on every checkout load until GOL-4415 lands.] [01-01: synthetic monitor sessions are left out. About 99% of sessions are the device monitors, which run on CI runners set to UTC; no shopper browser in 12-21..01-01 reported UTC. A session with a view row in this window whose device_time_zone is 'UTC' is not counted. Interim: switch to the tag from GOL-4415 once its column exists in _rumdata.]",
+      "enabled": true,
+      "tz_offset": 0
+    },
+    {
+      "name": "rum-silent-warning",
+      "stream_type": "logs",
+      "stream_name": "_rumdata",
+      "is_real_time": false,
+      "query_condition": {
+        "type": "sql",
+        "conditions": null,
+        "sql": "SELECT events FROM (SELECT count(*) AS events FROM \"_rumdata\" WHERE service = 'grove-nursery') t WHERE events = 0",
+        "promql": null,
+        "promql_condition": null,
+        "aggregation": null,
+        "vrl_function": null,
+        "search_event_type": null
+      },
+      "trigger_condition": {
+        "period": 720,
+        "operator": ">=",
+        "threshold": 1,
+        "frequency": 60,
+        "cron": "",
+        "frequency_type": "minutes",
+        "silence": 360,
+        "timezone": "UTC",
+        "tolerance_in_secs": null
+      },
+      "destinations": [
+        "keep-webhook"
+      ],
+      "context_attributes": {
+        "severity": "warning",
+        "runbook_key": "rum-silent",
+        "tenant": "nursery"
+      },
+      "row_template": "",
+      "description": "RUM - no browser events from grove-nursery for 12h. The tracker, the RUM proxy on grove-obs or OpenObserve ingest has stopped, so every other rum-* rule is blind. Check RUM_ENABLED / OO_RUM_* on the nursery app, then https://<rum host>/ on grove-obs (Caddyfile-rum), then OpenObserve ingest. Runbook: docs/RUNBOOKS.md#rum-silent  [intent: count of _rumdata rows with service = 'grove-nursery' over 12h == 0]  [why 12h: synthetic sessions count here on purpose, they keep the stream warm. Longest quiet stretch in 12-21..01-01 was 5h. RUM was off from 11-05 to 12-16 and nothing said so.]  [Checked with _search on an empty window (11-20): the query returns one row, events = 0. Not yet seen firing from the scheduler.]",
       "enabled": true,
       "tz_offset": 0
     }
