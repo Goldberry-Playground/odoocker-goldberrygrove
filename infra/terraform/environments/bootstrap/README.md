@@ -44,7 +44,7 @@ cp backend.hcl.example backend.hcl   # backend.hcl is git-ignored
 # rather than inline-prefix.
 export TF_VAR_do_token="dop_v1_..."
 export TF_VAR_cloudflare_api_token="..."
-export TF_VAR_github_token="ghp_..."
+export TF_VAR_github_token="$(<AgenticOS>/tools/gh-app-token.sh Goldberry-Playground/odoocker-goldberrygrove)"   # App token, ~1h (GOL-4335: no PAT)
 export TF_VAR_discord_ops_webhook="https://discord.com/api/webhooks/..."
 export TF_VAR_ghost_key_goldberry="..."
 export TF_VAR_ghost_key_ggg="..."

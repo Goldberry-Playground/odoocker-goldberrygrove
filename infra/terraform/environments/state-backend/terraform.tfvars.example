@@ -4,10 +4,12 @@
 # Provider credentials (do_token, github_token) should NEVER live in a tfvars
 # file — fetch them from 1Password at apply time via the Makefile targets:
 #
-#   op run --env-file=.env.op -- make state-backend-apply
+#   TF_VAR_github_token=$(<AgenticOS>/tools/gh-app-token.sh Goldberry-Playground/odoocker-goldberrygrove) \
+#     make state-backend-apply
 #
-# That injects them as TF_VAR_do_token and TF_VAR_github_token without ever
-# materializing the values in shell scrollback, history, or this file.
+# The Makefile target wraps `op run --env-file=.env.op`, which injects
+# TF_VAR_do_token; TF_VAR_github_token is a short-lived App token (GOL-4335).
+# Neither value materializes in shell scrollback, history, or this file.
 
 # Optional overrides (defaults are usually right):
 # region              = "nyc3"
