@@ -324,16 +324,19 @@ resource "digitalocean_firewall" "blogs" {
     source_addresses = var.admin_ip_cidrs
   }
 
+  # 80/443 from Cloudflare's edge only (var.cloudflare_ingress_cidrs): every
+  # hostname on this droplet is Cloudflare-proxied, so a direct connection to
+  # the droplet IP is someone going around the WAF.
   inbound_rule {
     protocol         = "tcp"
     port_range       = "80"
-    source_addresses = ["0.0.0.0/0", "::/0"]
+    source_addresses = var.cloudflare_ingress_cidrs
   }
 
   inbound_rule {
     protocol         = "tcp"
     port_range       = "443"
-    source_addresses = ["0.0.0.0/0", "::/0"]
+    source_addresses = var.cloudflare_ingress_cidrs
   }
 
   outbound_rule {
