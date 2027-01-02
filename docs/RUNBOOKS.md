@@ -306,6 +306,24 @@ Critical (>90%) is act-now — free space or grow the volume before Docker/the r
 
 ---
 
+## cost-budget
+
+**Severity:** warning at $280, critical at $350 · **Likely impact:** none for shoppers; the DigitalOcean bill is running over the $350 monthly budget.
+
+### Symptoms
+- `cost-budget-warning` / `cost-budget-critical`: `cost_account_month_to_date_usage` (DigitalOcean usage this month, before credits) is over the line. Posts once a day while it stays over.
+
+### Check first
+1. What is running: `SELECT type, name, size, value FROM cost_resource_monthly_estimate WHERE env = 'prod' ORDER BY _timestamp DESC, value DESC LIMIT 30` in OpenObserve. These are estimates from a price list in `cost/do_billing_bridge.py`; an unknown size shows as 0.
+2. Leftovers: preview or QA droplets that were not torn down, extra App Platform instances, volumes with no droplet.
+3. The invoice preview in the DigitalOcean billing page is the authority if the two disagree.
+
+### Common fixes
+- Tear down what should not be running (preview/QA teardown workflows).
+- If the spend is intended, change the two thresholds in `openobserve/alerts.json` and `scripts/test_alert_cadence.py`.
+
+---
+
 ## Operational runbooks
 
 Procedures that are not tied to an alert key. Each one is a standalone `docs/RUNBOOK-*.md` file. When you add a new one, list it here.
