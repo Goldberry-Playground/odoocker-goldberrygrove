@@ -208,7 +208,7 @@ a box whose boot is unproven (GOL-385) — take it in a chosen window:
 ## What lives here (Track 2 step 3 - GOL-116, App Platform apps LIVE)
 
 - App Platform apps: `grove-hub-prod` + 3 tenants (goldberry/ggg/nursery),
-  pro tier (`apps-d-1vcpu-0.5gb`, ~$12/mo each, ADR-007 D6) - see apps.tf
+  basic tier (`apps-s-1vcpu-0.5gb`, $5/mo each; the dedicated `apps-d-1vcpu-0.5gb` ADR-007 D6 chose bills at $29, not ~$12) - see apps.tf
 - Env wiring: GROVE_ODOO_URL/ODOO_URL → https://odoo.gatheringatthegrove.com;
   Ghost URLs → the live blog.* hosts; real per-tenant ODOO_API_KEY + shared
   GROVE_REVALIDATE_SECRET + Ghost content keys (all GENERAL scope, injected via
