@@ -160,8 +160,9 @@ metrics** into the same OpenObserve pane as the USE/utilization data, so
 | `cost_account_month_to_date` / `_balance` / `_month_to_date_usage` | The **actual** aggregate truth from DO's balance API |
 | `cost_resource_monthly_estimate{type,name,size,env}` | Per-resource **derived** cost = live inventory × static price list |
 
-Alerts: `cost-budget-warning`/`-critical` (vs `COST_MONTHLY_BUDGET`) and
-`cost-anomaly-warning`. **Opt-in + cloud-only** — set `COST_BRIDGE_ENABLED=true`
+Alerts: `cost-budget-warning`/`-critical` ($280 / $350 of month-to-date usage
+before credits, set in `openobserve/alerts.json`) and `cost-anomaly-warning`
+(off until there is a week of data). **Opt-in + cloud-only** — set `COST_BRIDGE_ENABLED=true`
 + a read-only `DO_API_TOKEN` (no-op locally). **Sprint 2** adds Infracost
 (pre-merge `$/mo` delta on Terraform PRs) as the shift-left complement.
 

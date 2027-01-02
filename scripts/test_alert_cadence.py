@@ -42,6 +42,32 @@ class AlertCadence(unittest.TestCase):
                 self.assertLessEqual(trig["frequency"], 5)
                 self.assertGreaterEqual(trig["threshold"], 3)
 
+    def test_cost_budget_rules_compare_prod_usage_to_the_350_budget(self):
+        # $350 a month before credits (GOL-4416); warning at 80%.
+        for name, limit in (("cost-budget-warning", "280"), ("cost-budget-critical", "350")):
+            rule = self.rules[name]
+            conds = {c["column"]: c for c in rule["query_condition"]["conditions"]["and"]}
+            with self.subTest(name):
+                self.assertTrue(rule["enabled"])
+                self.assertEqual(rule["stream_name"], "cost_account_month_to_date_usage")
+                self.assertEqual((conds["value"]["operator"], conds["value"]["value"]), (">", limit))
+                self.assertEqual((conds["env"]["operator"], conds["env"]["value"]), ("=", "prod"))
+                # The bridge ships hourly: the window must hold a sample even
+                # if one is late, and an overspend must not post every hour.
+                self.assertGreaterEqual(rule["trigger_condition"]["period"], 120)
+                self.assertGreaterEqual(rule["trigger_condition"]["silence"], 1440)
+
+    def test_placeholder_conditions_stay_off(self):
+        # "value > 0" on a cost stream is true on every sample.
+        for name, rule in self.rules.items():
+            if not name.startswith("cost-"):
+                continue
+            conds = rule["query_condition"]["conditions"]
+            flat = conds.get("and", []) + conds.get("or", [])
+            if any(c["column"] == "value" and c["operator"] == ">" and c["value"] == "0" for c in flat):
+                with self.subTest(name):
+                    self.assertFalse(rule["enabled"])
+
     def test_disabled_rules_say_why(self):
         for name, rule in self.rules.items():
             if not rule["enabled"]:
