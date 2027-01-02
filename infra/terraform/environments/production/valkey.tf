@@ -28,7 +28,17 @@
 # deliberately have no `ARG VALKEY_URL`; keep both that way.
 ###############################################################################
 
+# Cost cut 2027-01: the cluster (~$15/mo) exists only while at least one app
+# uses it. With var.storefront_cache_apps = [] (the default) none of the three
+# resources below is created and every app keeps its local cache. Adding an app
+# back to the set recreates the cluster; it starts empty, which is fine for a
+# cache.
+locals {
+  storefront_cache_enabled = length(var.storefront_cache_apps) > 0
+}
+
 resource "digitalocean_database_cluster" "valkey" {
+  count      = local.storefront_cache_enabled ? 1 : 0
   name       = "grove-prod-valkey"
   engine     = "valkey"
   version    = "8"
@@ -60,7 +70,8 @@ locals {
 # TTL (e.g. tag-invalidation records) are never evicted -- evicting one of
 # those could resurrect a stale page. DO's default policy is noeviction.
 resource "digitalocean_database_valkey_config" "valkey" {
-  cluster_id              = digitalocean_database_cluster.valkey.id
+  count                   = local.storefront_cache_enabled ? 1 : 0
+  cluster_id              = digitalocean_database_cluster.valkey[0].id
   valkey_maxmemory_policy = "volatile-lru"
   # 0 = never close idle clients. The default (300s) equals the grove-sites
   # warmer interval, so on a quiet app the server dropped the warmer's
@@ -74,7 +85,8 @@ resource "digitalocean_database_valkey_config" "valkey" {
 # Platform app id, so the rule follows the app across redeploys. No operator
 # CIDR: nobody needs a shell on a cache, and `doctl databases` covers admin.
 resource "digitalocean_database_firewall" "valkey" {
-  cluster_id = digitalocean_database_cluster.valkey.id
+  count      = local.storefront_cache_enabled ? 1 : 0
+  cluster_id = digitalocean_database_cluster.valkey[0].id
 
   rule {
     type  = "app"

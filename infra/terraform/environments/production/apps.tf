@@ -149,7 +149,7 @@ resource "digitalocean_app" "hub" {
         for_each = contains(var.storefront_cache_apps, "hub") ? [1] : []
         content {
           key   = "VALKEY_URL"
-          value = digitalocean_database_cluster.valkey.uri
+          value = digitalocean_database_cluster.valkey[0].uri
           scope = "RUN_TIME"
         }
       }
@@ -248,7 +248,11 @@ locals {
   tenant_apps = {
     goldberry = { image = "grove-goldberry", instance_count = 1 }
     ggg       = { image = "grove-ggg", instance_count = 1 }
-    nursery   = { image = "grove-nursery", instance_count = 2 }
+    # Cost cut 2027-01: 1 instance while nursery sales are paused (waitlist only)
+    # and the apps run the basic tier, which allows one container per app. Go
+    # back to 2 when checkout reopens; that needs a professional-tier size
+    # (var.app_instance_size_slug).
+    nursery = { image = "grove-nursery", instance_count = 1 }
   }
 }
 
@@ -429,7 +433,7 @@ resource "digitalocean_app" "tenant" {
         for_each = contains(var.storefront_cache_apps, each.key) ? [1] : []
         content {
           key   = "VALKEY_URL"
-          value = digitalocean_database_cluster.valkey.uri
+          value = digitalocean_database_cluster.valkey[0].uri
           scope = "RUN_TIME"
         }
       }

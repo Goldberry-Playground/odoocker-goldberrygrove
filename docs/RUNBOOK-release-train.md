@@ -627,7 +627,7 @@ Cloudflare fallback) and grove-odoo-modules `docs/books-runbook.md` (the
    or any other nursery-app apply while the hold is ON: those use `main`,
    where `nursery_checkout_hold` is `false`.
 
-**Valkey on Leg A.** `storefront_cache_apps` on `main` now defaults to all four
+**Valkey on Leg A (superseded 2027-01: the default is now `[]`, cache off and no cluster; see `production/valkey.tf`).** `storefront_cache_apps` on `main` then defaulted to all four
 storefronts (#1079). The default before #1079 was goldberry and nursery, which is what the Train #6
 promote and the step-2 targeted apply left on prod (not re-read from the live
 apps for this note); the Train #7 `promote-storefronts.yml` run applies `main`, so ggg and hub

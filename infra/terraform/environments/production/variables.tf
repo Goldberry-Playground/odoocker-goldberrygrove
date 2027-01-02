@@ -166,9 +166,9 @@ variable "custom_modules_ref" {
 # === Track 2 (ADR-007 Phase 6, GOL-105/GOL-116) - App Platform frontends =====
 
 variable "app_instance_size_slug" {
-  description = "App Platform instance size for all four frontends. Prod runs the PROFESSIONAL (dedicated-CPU) tier apps-d-1vcpu-0.5gb (~$12/mo each => ~$48/mo for 4, ADR-007 D6) vs QA L3's basic apps-s-1vcpu-0.5gb (~$5/mo). The pro tier buys dedicated CPU + zero-downtime deploys under real market-season load. Free-form string passed to the DO API; validate against `doctl apps tier instance-size list` before changing."
+  description = "App Platform instance size for all four frontends. Prod runs the BASIC shared tier apps-s-1vcpu-0.5gb ($5/mo each), the same size QA L3 runs every train. Until 2027-01 prod ran the dedicated-CPU apps-d-1vcpu-0.5gb: ADR-007 D6 priced that at ~$12/mo each, but DO bills it at $29/mo (December 2026 invoice; `doctl apps tier instance-size list`), so five instances cost $145/mo against a planned $60. The basic tier runs ONE container per app, so every instance_count in apps.tf must be 1 while this default stands. If a storefront needs 2 instances or zero-downtime deploys again, the $12 slug the ADR had in mind is apps-s-1vcpu-1gb (professional tier, shared CPU, 1 GB). Free-form string passed to the DO API; validate against `doctl apps tier instance-size list` before changing."
   type        = string
-  default     = "apps-d-1vcpu-0.5gb"
+  default     = "apps-s-1vcpu-0.5gb"
 }
 
 variable "hub_image_tag" {
@@ -314,16 +314,11 @@ variable "uptime_check_targets" {
   description = "Public URLs probed by DO's global uptime network, keyed by a short name used in the check/alert names. Defaults cover ONLY hosts verified serving HTTP 200 (blogs 2026-07-15; storefront apexes + prod Odoo /health 2026-10-22, GOL-3589); blog.gatheringatthegrove.com + blog.goldberrygrove.farm are deliberately excluded while they return 404, because a permanently-red alert trains responders to ignore the channel. Add them here once they serve."
   type        = map(string)
   default = {
-    blog-ggg     = "https://blog.woodworkingeorge.com/"
-    blog-nursery = "https://blog.atthegrovenursery.com/"
-
-    # GOL-3589: the revenue surface. Storefront apexes = local.tenants (the same
-    # map apps.tf registers as App Platform PRIMARY domains); Odoo via the
-    # grove_headless health route, which answers {"status":"ok"} without an
-    # X-Grove-Tenant header. All five verified 200 in <1s on 2026-10-22.
-    hub         = "https://gatheringatthegrove.com/"
-    goldberry   = "https://goldberrygrove.farm/"
-    ggg         = "https://woodworkingeorge.com/"
+    # Cost cut 2027-01: DO bills $1/mo for every check past the first. The other
+    # five (hub, goldberry, ggg and the two blogs) are still probed every few
+    # minutes by the synthetic monitors and covered by the frontend-down and
+    # ghost-down alert rules on grove-obs, so only the two a DO-side probe adds
+    # the most for stay: the nursery storefront and the Odoo API behind all four.
     nursery     = "https://atthegrovenursery.com/"
     odoo-health = "https://odoo.gatheringatthegrove.com/grove/api/v1/health"
   }
@@ -884,7 +879,7 @@ variable "consult_access_aud" {
 variable "storefront_cache_apps" {
   description = "Storefront apps that get the shared Valkey cache env (VALKEY_URL + GROVE_CACHE_NAMESPACE, RUN_TIME). Members: goldberry, ggg, nursery, hub. [] = no env on any app. The default IS the rollout state: promote-storefronts applies the four apps from main on every train, so a local -var override would be reverted by the next promote. Rollout (Josh decides each step): goldberry, then nursery, then ggg + hub, 24h soak between, each as a targeted apply. Rollback = remove the app from the set; @grove/next-cache falls back to the local cache when VALKEY_URL is unset."
   type        = set(string)
-  default     = ["goldberry", "ggg", "hub", "nursery"] # rollout step 3 (GOL-3907): all four storefronts
+  default     = [] # cost cut 2027-01: cache off and the cluster not created (valkey.tf). Was all four storefronts (GOL-3907 step 3).
   validation {
     condition     = alltrue([for a in var.storefront_cache_apps : contains(["goldberry", "ggg", "nursery", "hub"], a)])
     error_message = "storefront_cache_apps members must be goldberry, ggg, nursery or hub."
