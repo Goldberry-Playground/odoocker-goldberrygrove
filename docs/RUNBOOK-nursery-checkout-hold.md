@@ -1,5 +1,12 @@
 # Runbook: nursery checkout maintenance hold (GOL-4191)
 
+> **Standing hold since 2027-01-01.** Nursery sales are paused (waitlist only)
+> until Josh reopens them, so `nursery_checkout_hold` now defaults to `true` on
+> `main` and every storefront promote keeps checkout off. The hold was applied
+> to prod on 2027-01-02 00:41Z. To reopen: set the default back to `false`,
+> merge, and promote. The rest of this runbook describes the short
+> maintenance-window use the switch was built for.
+
 A switch that pauses **nursery** checkout before any Stripe money moves. It
 exists for the company-3 window in GOL-4185 / GOL-4021: after
 `-u grove_schedule_f` detaches At The Grove Nursery (company 3) from the farm,
