@@ -70,33 +70,54 @@ so it was the same token, not a failed refutation.)
 
 ## Fix
 
-`auto-approve.yml` mints a GitHub App installation token and uses it for the
-enqueue call **only** — App-triggered events do create workflow runs. Approval,
-review-thread resolution, and every read stay on `GITHUB_TOKEN`: least
-privilege, and the approving identity is deliberately unchanged
-(`github-actions[bot]`, distinct from the PR author, is what satisfies the
-review requirement).
+**`auto-approve.yml` never enqueues (GOL-3164, board ruling 2026-12-25).** It
+approves as `github-actions[bot]` exactly as before (that identity is distinct
+from the PR author, which is what satisfies the review requirement) and then
+only *verifies* that the PR is armed. It holds `contents: read`, so it could
+not hand a PR to the merge queue even by accident. The enqueue comes from
+whoever armed auto-merge, which is the owning agent's broker-minted App token
+(next section).
 
-The App identity is **optional**. When `vars.MERGE_QUEUE_APP_CLIENT_ID` is unset the
-mint step is skipped and the enqueue falls back to `GITHUB_TOKEN` exactly as
-before — same graceful-degradation shape as `RATE_CHECK_PR_TOKEN` in GOL-2114.
-No regression, but the wedge persists until the identity is provisioned.
+After approving an agent PR on the default branch, the run reads who armed or
+enqueued it:
 
-So that the fallback is never *silent*, the same step carries a **wedge
-detector**: once a queue entry has been `AWAITING_CHECKS` past a 180 s grace
-window and its merge-group commit still has zero workflow runs, the auto-approve
-run prints a full diagnosis (including the rescue commands below) and **fails**.
-A red run two minutes in beats a silent ejection thirty minutes in.
+| state | run | what it means |
+| --- | --- | --- |
+| auto-merge armed, or already queued, by anyone but `github-actions` | green | GitHub enqueues under the arming identity; the merge group gets its runs |
+| already merged / closed | green | nothing to do |
+| **not armed** | **red** + one PR comment | approved, but nothing will ever merge it — the owner arms it |
+| armed or queued by `github-actions` | **red** + one PR comment | the dead-group path; disable and re-arm, or dequeue and re-enqueue (Rescue procedure) |
+| state unreadable after 3 tries | **red** | fail-loud rather than a green run on a PR nobody will merge |
 
-This workflow had no merge poll loop — it exited green the instant the enqueue
-call returned, which is exactly when a dead group starts its silent countdown —
-so the detector runs inside a short bounded watch (≤ 4 min) that stops as soon as
-the answer is known: the PR merged, it was never queued, or the merge group has
-runs. The detector
-is conservative by design — any unreadable API, any other queue state, anything
-inside the grace window, and it stays quiet, because a false positive would fail
-a healthy PR's merge. `scripts/ci/merge-queue-wedge-detector.test.mjs` asserts
-both directions against the real function extracted from the workflow.
+The owner action for a red "approved but not armed" run, under a broker token
+and never `GITHUB_TOKEN`:
+
+```bash
+export GH_TOKEN=$(node /paperclip/agent-git/github-app-token.mjs token "$REPO")
+gh pr merge <PR> --repo "$REPO" --squash --auto
+# "Pull request is in clean status" == already mergeable, nothing to wait for:
+gh pr merge <PR> --repo "$REPO" --squash          # enqueues it, as the App
+```
+
+Nothing has to be re-run afterwards: the approval already stands, so the PR
+merges as soon as it is armed. The red run stays red in the run list; that is
+the record that the PR was opened without being armed.
+
+**What this replaced.** Until GOL-3164 the workflow ended with `gh pr merge
+--auto --squash` (plus the GOL-938 direct-merge fallback) on `GITHUB_TOKEN`,
+which is the enqueue that builds the dead group, and carried a wedge detector
+(GOL-2524) that failed the run a few minutes into the 30-minute stall. Over
+2026-11-19 → 12-19 that leg still fired about 9 times across the three repos
+and produced 4 `checks_timed_out` ejections, each stalling every entry behind
+it. The optional in-workflow App-token mint (`MERGE_QUEUE_APP_*`) went too: the
+board ruled on 2026-12-19 (GOL-3337) that the App key never goes into Actions
+secrets. `scripts/ci/auto-approve-never-enqueues.test.mjs` runs the real step
+body against a fake `gh` and asserts every row of the table above, and that
+`gh pr merge` is never called.
+
+Maintainer PRs (approve only, the human merges) and stacked PRs (approve only,
+a notice, the owner merges — GOL-3489) exit before this check and are
+unchanged.
 
 ## The fix that needs no provisioning: arm auto-merge under the App (GOL-3118 / GOL-3150)
 
@@ -148,16 +169,16 @@ REPO=Goldberry-Playground/grove-sites scripts/ci/merge-queue-arm-automerge.sh --
 
 It runs **from the agent box**, on a broker-minted App token — never from a
 GitHub Actions job on the default `GITHUB_TOKEN`, which is the identity that
-causes the wedge in the first place. That is why this fix is *not* wired into
+causes the wedge in the first place. That is why arming is *not* wired into
 `auto-approve.yml`: a workflow arming auto-merge under `GITHUB_TOKEN` would
 rebuild exactly the dead group it is meant to prevent.
 
-**The default (approved-only) mode cannot be the steady state.** By the time
-`auto-approve.yml` has approved a PR it has *already* performed the enqueue on
-`GITHUB_TOKEN` — which is the wedge. Arming only helps if it happens **before**
-approval, so anything automated has to run `ARM_UNAPPROVED=1`. The
-approved-only default is for draining a backlog by hand and for the case where
-the enqueue has not happened yet.
+**Both modes are safe since GOL-3164; they differ only in latency.**
+`auto-approve.yml` no longer enqueues, so an approved-but-unarmed PR just waits
+(with a red auto-approve run and a PR comment) until it is armed. The
+approved-only default drains exactly those PRs. `ARM_UNAPPROVED=1` arms before
+approval, so the PR merges the moment the approval lands and the red run never
+happens — that is still the steady state to aim for.
 
 Auto-merge is allowed on all three repos and all three have a merge queue on
 `main` (re-measured 2026-10-06 — note REST `GET /repos/...` omits
@@ -181,8 +202,8 @@ Two guardrails worth knowing, both in
 ### Pre-approval arming and protected paths
 
 `ARM_UNAPPROVED=1` is a semantic no-op for almost every agent PR:
-`auto-approve.yml` was going to approve and enqueue it anyway, so pre-arming
-changes only the enqueuing identity. There is exactly **one** class where it is
+`auto-approve.yml` was going to approve it anyway, so pre-arming only decides
+that the merge follows the approval without a second step. There is exactly **one** class where it is
 not a no-op — an agent PR that touches a **protected path**. There
 `auto-approve.yml` hard-withholds its approval and a human reviews by hand, and
 pre-arming would make that human's approval *be* the merge rather than a
@@ -247,12 +268,13 @@ Do this only once the child's `auto-approve.yml` run has posted the
 `github-actions[bot]` approval (the notice in that run's log is the cue); the
 approval records that the agent-review gate was satisfied on the head.
 
-## Provisioning the App identity in Actions (optional — not recommended)
+## Provisioning the App identity in Actions (ruled out — kept for the reasoning)
 
-> **Not required.** The section above fixes this with no credential at all.
-> `vars.MERGE_QUEUE_APP_CLIENT_ID` being unset is now a supported resting state,
-> not a pending chore. Kept here because `auto-approve.yml` still honours the
-> variables if they ever appear, and because the reasoning should not have to be
+> **Do not do this.** The board ruled on 2026-12-19 (GOL-3337): no
+> `MERGE_QUEUE_APP_*` pair. `auto-approve.yml` no longer reads these variables
+> at all (GOL-3164); `ci-autofix.yml` and `missing-checks-sweep.yml` still skip
+> their App step cleanly while `vars.MERGE_QUEUE_APP_CLIENT_ID` is unset, which
+> is the permanent resting state. Kept here so the reasoning does not have to be
 > rediscovered. ADR-0001 keeps the App private key in `gh-token-broker` alone
 > ("agents never see the root key"); `MERGE_QUEUE_APP_PRIVATE_KEY` would be the
 > first long-lived root credential in Actions secrets, in three repos, to buy a
@@ -284,11 +306,12 @@ selected`) covers `odoocker-goldberrygrove`, `grove-odoo-modules` and
 Prefer the App over a fine-grained PAT here: PATs expire (max 1 year) and this
 code path degrades **silently** back into the bug when they do.
 
-## Verifying the enqueue identity (after arming, or after provisioning)
+## Verifying the enqueue identity (after arming)
 
-1. Merge any agent PR normally and watch the auto-approve run: it should log
-   `Auto-merge enabled for PR #N` (or the GOL-938 direct/enqueue fallback), then
-   `Merge group for PR #N has workflow runs`, and no wedge diagnosis.
+1. Merge any armed agent PR normally and watch the auto-approve run: it should
+   log `PR #N approved; armed by 'agenticos-developer'` (or `queued by`) and
+   finish green. A red `Approved but not armed` run means the PR was never
+   armed — see Fix above.
 2. Confirm the enqueuer is the App, not `github-actions`:
    ```bash
    gh api graphql -f query='{repository(owner:"Goldberry-Playground",name:"odoocker-goldberrygrove"){
@@ -299,7 +322,7 @@ code path degrades **silently** back into the bug when they do.
    gh api "repos/$REPO/actions/runs?head_sha=<GROUP_COMMIT_OID>" -q '.total_count'   # expect > 0
    ```
 
-## Rescue procedure (works today, with or without the fix)
+## Rescue procedure (for an entry already enqueued by `github-actions`)
 
 Re-enqueue the PR under a non-`GITHUB_TOKEN` identity. This **bypasses no gate**
 — it makes the required checks actually run, which the dead group never did.

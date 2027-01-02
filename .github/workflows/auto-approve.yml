@@ -38,8 +38,9 @@
 #     human-maintainer allowlist (MAINTAINERS). All other human/external PRs
 #     still keep the normal human-review requirement.
 #   - Never approves unless CI passed -> not a blanket rubber-stamp.
-#   - Agent PRs get approve + auto-merge; maintainer PRs get approve ONLY
-#     (no auto-merge) so the human decides when to merge.
+#   - Agent PRs get approve + an "is it armed?" check (GOL-3164: the owning
+#     agent arms auto-merge, this workflow never merges or enqueues);
+#     maintainer PRs get approve ONLY so the human decides when to merge.
 #   - GOL-2372 (Josh-approved 2026-09-29): a MAINTAINER PR on a PROTECTED path
 #     used to dead-end at the carve-out (no way to satisfy the distinct required
 #     review but a hand-typed APPROVE). It is now approvable — approve ONLY — once
@@ -48,8 +49,8 @@
 #     on protected paths stay hard-withheld.
 #   - Runs from the base-branch definition (workflow_run), so a PR cannot
 #     modify this file to approve itself.
-# Merge-queue enqueue identity (GOL-2524) -- why this workflow does NOT enqueue
-# with the default token:
+# Merge-queue enqueue identity (GOL-2524 / GOL-3164) -- why this workflow does
+# NOT enqueue, and never calls `gh pr merge`:
 #   GitHub never creates workflow runs for events triggered by `GITHUB_TOKEN`
 #   (the documented anti-recursion rule -- the same rule that wedged the daily
 #   rate-check PR in GOL-2114). A merge queue turns `gh pr merge --squash
@@ -57,22 +58,26 @@
 #   by `GITHUB_TOKEN` produces a merge group that NO `merge_group` workflow ever
 #   reacts to: zero runs, zero check-runs. The entry sits at `AWAITING_CHECKS`
 #   until GitHub's 30-minute `checkResponseTimeout` expires and silently ejects
-#   the PR -- unmerged, with no red check and no notification.
-#
-#   The cruel part is that a PR only reaches the enqueue because the full-CI
-#   gate below already passed: the healthier the PR, the more likely it silently
-#   fails to merge. Proven by two same-day A/Bs on 2026-09-23 (odoocker #729,
+#   the PR -- unmerged, and every healthy entry queued behind it waits out the
+#   same 30 minutes. Proven by two same-day A/Bs on 2026-09-23 (odoocker #729,
 #   grove-odoo-modules #277): enqueued by `github-actions` -> 0 merge_group runs
 #   in 4-6 min; dequeued and re-enqueued as the agent App -> 5-6 runs within 30s
 #   and a clean merge, same commits, same required checks.
 #
-#   Fix: mint an App installation token for the enqueue (its events DO create
-#   workflow runs) and use it for that ONE call. Approval, thread resolution and
-#   every read stay on `GITHUB_TOKEN` -- least privilege, and the approving
-#   identity is deliberately unchanged. When the App secrets are not provisioned
-#   the enqueue degrades to `GITHUB_TOKEN` (same graceful shape as
-#   `RATE_CHECK_PR_TOKEN` in GOL-2114) and the wedge detector below turns the
-#   remaining failure from silent into loud.
+#   Auto-merge inherits the identity of whoever ARMED it, so the enqueue does
+#   not have to come from this workflow. The owning agent arms its PR with its
+#   broker-minted App token (`gh pr merge --auto --squash`, or
+#   scripts/ci/merge-queue-arm-automerge.sh), and GitHub enqueues it as the App
+#   once this workflow's approval lands.
+#
+#   So this workflow approves and then only VERIFIES (GOL-3164, board ruling
+#   2026-12-25): if the PR is not armed -- or was armed/enqueued by the default
+#   token -- the run fails red and comments on the PR naming the owner action.
+#   It replaced three things that existed only because this workflow used to
+#   enqueue on `GITHUB_TOKEN`: the enqueue itself, the GOL-938 direct-merge
+#   fallback, and the GOL-2524 dead-group detector. The optional
+#   `MERGE_QUEUE_APP_*` mint step went with them: the board ruled on 2026-12-19
+#   (GOL-3337) that the App key never goes into Actions secrets.
 name: Auto-approve verified agent PRs
 
 on:
@@ -85,7 +90,7 @@ on:
   #                           had already finished — the case that used to stall
   #                           forever because nothing re-fired the workflow.
   #   - pull_request_review:  a human maintainer submitted an approving review —
-  #                           enqueues without waiting for a fresh push.
+  #                           re-evaluates without waiting for a fresh push.
   workflow_run:
     workflows: ["CI"]
     types: [completed]
@@ -94,17 +99,13 @@ on:
   pull_request_review:
     types: [submitted]
 
-# Least privilege: only what's needed to review + enqueue.
-# GOL-2408: `contents: write` is REQUIRED to hand a PR to the merge queue.
-# `gh pr merge` enqueues via the enablePullRequestAutoMerge GraphQL mutation,
-# which a `contents: read` token is refused ("Resource not accessible by
-# integration") -> every agent PR sat APPROVED/CLEAN until a human enqueued it
-# (#672, #673, #675). Same fix grove-sites already carries. Safe here: this job
-# runs only the base-branch definition, checks out `main` with
-# persist-credentials: false, and never executes PR-supplied code; the queue
-# still enforces every required check + the review rule before merging.
+# Least privilege: only what's needed to review.
+# GOL-3164: this workflow no longer hands a PR to the merge queue, so the
+# `contents: write` that GOL-2408 added for `gh pr merge` is gone again.
+# `contents: read` covers the base-branch checkout; `pull-requests: write`
+# covers the approving review and the "approved but not armed" PR comment.
 permissions:
-  contents: write
+  contents: read
   pull-requests: write
 
 jobs:
@@ -172,28 +173,7 @@ jobs:
           fi
           echo "PR=${PR}" >> "$GITHUB_ENV"
 
-      # GOL-2524: identity used for the merge-queue ENQUEUE only (see the header
-      # note). `vars.MERGE_QUEUE_APP_CLIENT_ID` is the switch: unset -> this step
-      # is skipped, `steps.enqueue-identity.outputs.token` is empty, and the
-      # enqueue falls back to GITHUB_TOKEN exactly as before (graceful
-      # degradation, same shape as RATE_CHECK_PR_TOKEN in GOL-2114). The App
-      # client id is not a secret (a repo/org *variable*), which is also what
-      # keeps this `if:` a plain expression.
-      #
-      # The minted token is scoped down to the two permissions the enqueue
-      # actually needs; the App's other installation permissions are NOT carried
-      # into this workflow. Provisioning: docs/RUNBOOK-merge-queue-enqueue-identity.md.
-      - name: Mint merge-queue enqueue identity (agent App)
-        id: enqueue-identity
-        if: vars.MERGE_QUEUE_APP_CLIENT_ID != ''
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.MERGE_QUEUE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.MERGE_QUEUE_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-
-      - name: Approve (as github-actions[bot]) + enable auto-merge
+      - name: Approve (as github-actions[bot]) + verify auto-merge is armed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -201,9 +181,6 @@ jobs:
           # any OTHER branch is a stacked PR and is approved but never merged
           # here (see the stacked-PR block in the step body).
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          # Empty unless the App identity above was minted. Consumed ONLY by the
-          # enqueue calls; every other `gh` call keeps the default token. (GOL-2524)
-          ENQUEUE_TOKEN: ${{ steps.enqueue-identity.outputs.token }}
         run: |
           set -euo pipefail
 
@@ -361,18 +338,21 @@ jobs:
           fi
 
           # ── GOL-3489: stacked PR (non-default base) => approve ONLY ──────
-          # `main` has a merge queue, so the `gh pr merge` call below is an
-          # ENQUEUE there. A topic branch has no queue: the same call (with or
-          # without `--auto` — gh merges an already-clean PR immediately) is a
-          # DIRECT merge, and with ENQUEUE_TOKEN empty (the App pair is still
-          # unset — GOL-3337) that merge is pushed by GITHUB_TOKEN. The push
+          # A topic branch has no merge queue, so a `gh pr merge` there (with
+          # or without `--auto` — gh merges an already-clean PR immediately) is
+          # a DIRECT merge. When this workflow still merged, that push was made
+          # by GITHUB_TOKEN. Such a push
           # moves the head of the PARENT PR (the one whose base is this topic
           # branch) under a self-triggered identity, so GitHub materialises
           # every `pull_request` workflow on the parent at `action_required`
           # and the same head move dismisses the parent's approving review.
           # Net: the parent shows no CI and REVIEW_REQUIRED, silently
           # (GOL-2504, GOL-2732, GOL-2800, GOL-3488 — four occurrences across
-          # the fleet; odoocker #877 and #799 were merged this way). The
+          # the fleet; odoocker #877 and #799 were merged this way). Since
+          # GOL-3164 this workflow merges nothing at all, but a stacked PR is
+          # still handled here: it gets a notice, not the red "not armed"
+          # failure below, because auto-merge into a topic branch is not how
+          # stacked PRs land. The
           # approval above stands; the merge belongs to the owning agent under
           # its broker-minted App token, whose push is a normal collaborator
           # push: the parent's workflows run and its review survives.
@@ -383,185 +363,128 @@ jobs:
             exit 0
           fi
 
-          # GraphQL wants owner/name split; the detector below uses them.
+          # ── GOL-3164: never enqueue as GITHUB_TOKEN; verify the PR is armed ──
+          # This step used to end with `gh pr merge --auto --squash` (and the
+          # GOL-938 direct-merge fallback) on GITHUB_TOKEN. With a merge queue
+          # on the default branch both calls are an ENQUEUE, and an enqueue
+          # attributed to GITHUB_TOKEN builds a merge group that no
+          # `merge_group` workflow ever reacts to (see the header note). The
+          # approval above is the whole job of this workflow now. The enqueue
+          # belongs to whoever ARMED auto-merge, and that has to be a
+          # non-GITHUB_TOKEN identity: the owning agent's broker-minted App
+          # token. So: read who armed / enqueued the PR, and if nobody did (or
+          # the default token did), fail RED and say who has to act. A red run
+          # plus a PR comment replaces a dead merge group that stalls every
+          # entry behind it for ~30 minutes.
           OWNER="${REPO%/*}"
           NAME="${REPO#*/}"
 
-          # ── GOL-2524: merge-queue dispatch check ─────────────────────────
-          # Everything here answers one question: did the merge group this PR
-          # was just put into actually get any workflow runs? A group with zero
-          # runs has no required check to wait for, so it will sit at
-          # AWAITING_CHECKS until GitHub's ~30-minute checkResponseTimeout
-          # ejects the PR -- unmerged, with no red check and no notification.
-          WEDGE_GRACE_SECONDS=180
-
-          # state \t enqueuedAt \t enqueuer \t mergeGroupCommit, or empty when
-          # the PR is not queued. Non-zero exit means "could not read".
-          queue_entry_tsv() {
+          # One line, `<state>\t<login>`:
+          #   merged   the PR is already merged
+          #   closed   the PR was closed without merging
+          #   queued   in the merge queue; login = enqueuer
+          #   armed    auto-merge enabled; login = who enabled it
+          #   unarmed  approved, and nothing will ever enqueue it
+          # Non-zero exit / empty output means "could not read".
+          arm_state() {
             # shellcheck disable=SC2016  # $owner/$name/$pr are GraphQL variables
             gh api graphql \
               -f query='query($owner:String!,$name:String!,$pr:Int!){
                 repository(owner:$owner,name:$name){
                   pullRequest(number:$pr){
-                    mergeQueueEntry{
-                      state enqueuedAt enqueuer{login} headCommit{oid}
-                    }
+                    state
+                    autoMergeRequest{enabledBy{login}}
+                    mergeQueueEntry{enqueuer{login}}
                   }
                 }
               }' \
               -f owner="$OWNER" -f name="$NAME" -F pr="$PR" \
-              --jq '.data.repository.pullRequest.mergeQueueEntry
-                    | if . == null then ""
-                      else [.state, .enqueuedAt, (.enqueuer.login // "?"),
-                            (.headCommit.oid // "")] | @tsv end' 2>/dev/null
+              --jq '.data.repository.pullRequest
+                    | if .state == "MERGED" then "merged\t-"
+                      elif .state == "CLOSED" then "closed\t-"
+                      elif .mergeQueueEntry != null then "queued\t" + (.mergeQueueEntry.enqueuer.login // "?")
+                      elif .autoMergeRequest != null then "armed\t" + (.autoMergeRequest.enabledBy.login // "?")
+                      else "unarmed\t-" end' 2>/dev/null
           }
 
-          # Count of workflow runs on a commit; empty when unreadable.
-          commit_run_count() {
-            gh api "repos/$REPO/actions/runs?head_sha=$1&per_page=1" -q '.total_count' 2>/dev/null || echo ""
+          # One PR comment per PR, so the failure is visible ON the PR and not
+          # only in the Actions run list (this run is attached to the default
+          # branch, not to the PR's checks). Best-effort: a comment that cannot
+          # be posted never changes the outcome.
+          UNARMED_MARKER='<!-- auto-approve:unarmed (GOL-3164) -->'
+          comment_once() {
+            local seen
+            seen=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" \
+              -q '[.[] | select(.body | contains("auto-approve:unarmed (GOL-3164)"))] | length' 2>/dev/null || echo "")
+            if [ "${seen:-0}" = "0" ]; then
+              gh pr comment "$PR" --repo "$REPO" --body "$1" >/dev/null 2>&1 \
+                || echo "Could not post the PR comment (non-fatal)."
+            fi
           }
 
-          # Prints a diagnosis and returns 0 ONLY on the dead-group signature:
-          # AWAITING_CHECKS, past the grace window, merge-group commit with zero
-          # workflow runs. Every other shape -- not queued, another state, still
-          # inside the window, any unreadable API -- returns 1 and says nothing.
-          # That bias is deliberate: firing FAILS the run, so a false positive
-          # would block a healthy PR's merge.
-          detect_queue_wedge() {
-            local entry state enq_at enqueuer group_sha enq_epoch age runs
-
-            entry=$(queue_entry_tsv) || return 1
-            [ -n "$entry" ] || return 1
-            state=$(printf '%s' "$entry" | cut -f1)
-            enq_at=$(printf '%s' "$entry" | cut -f2)
-            enqueuer=$(printf '%s' "$entry" | cut -f3)
-            group_sha=$(printf '%s' "$entry" | cut -f4)
-
-            # Only AWAITING_CHECKS can be wedged: QUEUED means the group has not
-            # formed yet, MERGEABLE means the checks already reported.
-            [ "$state" = "AWAITING_CHECKS" ] || return 1
-            [ -n "$group_sha" ] || return 1
-            # A group commit that IS the PR head means no merge commit was built;
-            # its runs would be the PR's own CI, not merge_group runs.
-            [ "$group_sha" != "$(gh pr view "$PR" --repo "$REPO" --json headRefOid -q '.headRefOid')" ] || return 1
-
-            enq_epoch=$(date -u -d "$enq_at" +%s 2>/dev/null || echo "")
-            [ -n "$enq_epoch" ] || return 1
-            age=$(( $(date -u +%s) - enq_epoch ))
-            [ "$age" -ge "$WEDGE_GRACE_SECONDS" ] || return 1
-
-            runs=$(commit_run_count "$group_sha")
-            [ -n "$runs" ] || return 1
-            [ "$runs" -eq 0 ] || return 1
-
-            cat <<WEDGE
-          ::error title=Merge group wedged (GOL-2524)::PR #$PR is enqueued but its merge group has no workflow runs; it will be ejected unmerged.
-
-          PR #$PR merge-queue entry has been AWAITING_CHECKS for ${age}s and its merge-group
-          commit $group_sha has ZERO workflow runs. The required checks were never
-          dispatched, so the entry will sit until GitHub's ~30-minute checkResponseTimeout
-          ejects the PR -- unmerged, with no red check and no notification.
-
-            enqueued by : $enqueuer
-            group commit: $group_sha
-            queue       : https://github.com/$REPO/queue/main
-
-          Cause (GOL-2524): events triggered by GITHUB_TOKEN never create workflow runs.
-          If 'enqueued by' above is github-actions, this run enqueued with the default
-          token because the App identity is not provisioned in this repo. Provision the
-          repo/org variable MERGE_QUEUE_APP_CLIENT_ID and the secret
-          MERGE_QUEUE_APP_PRIVATE_KEY (agent App) -- runbook:
-          docs/RUNBOOK-merge-queue-enqueue-identity.md
-
-          Rescue now -- re-enqueue under a NON-GITHUB_TOKEN identity (bypasses no gate; it
-          makes the required checks actually run). PR node id:
-            gh pr view $PR --repo $REPO --json id -q .id
-          then, with an App/PAT token:
-            gh api graphql -f query='mutation{dequeuePullRequest(input:{id:"<NODE_ID>"}){mergeQueueEntry{state}}}'
-            gh api graphql -f query='mutation{enqueuePullRequest(input:{pullRequestId:"<NODE_ID>"}){mergeQueueEntry{position state enqueuer{login}}}}'
-          Confirm enqueuer.login is NOT github-actions, then check that
-            gh api "repos/$REPO/actions/runs?head_sha=<NEW_GROUP_SHA>" -q .total_count
-          is non-zero within ~60s.
-          WEDGE
-            return 0
-          }
-
-          # The healthy counterpart: 0 when the merge group has at least one
-          # workflow run. Used only to stop watching early, never to raise an
-          # alarm, so "not queued" and "cannot tell" both return 1 (keep looking).
-          queue_group_dispatched() {
-            local entry group_sha runs
-            entry=$(queue_entry_tsv) || return 1
-            [ -n "$entry" ] || return 1
-            group_sha=$(printf '%s' "$entry" | cut -f4)
-            [ -n "$group_sha" ] || return 1
-            runs=$(commit_run_count "$group_sha")
-            [ -n "$runs" ] || return 1
-            [ "$runs" -gt 0 ]
-          }
-          # ── end GOL-2524 merge-queue dispatch check ──────────────────────
-
-          # Turn on auto-merge so GitHub merges once ALL required checks are green.
-          # No-op-safe: needs the repo "Allow auto-merge" setting enabled.
-          #
-          # GOL-938: enabling auto-merge FAILS on a PR that is ALREADY mergeable
-          # (GitHub rejects `--auto` with "Pull request is in clean status" —
-          # there's nothing to wait for). That happens exactly when CI's final
-          # required check goes green just before / as we approve, so the PR is
-          # instantly clean. The old bare `|| echo` swallowed that error and left
-          # the PR sitting un-merged (autoMergeRequest=null), forcing a manual
-          # `gh pr merge`. Fall back to a DIRECT squash merge in that case.
-          #
-          # GOL-2524: BOTH calls below ENQUEUE when the merge queue is active
-          # (the fallback especially — it only runs because the PR is already
-          # clean), so both run under the App identity when one was minted.
-          # Empty ENQUEUE_TOKEN -> GH_TOKEN keeps its step-level value.
-          if merge_err=$(GH_TOKEN="${ENQUEUE_TOKEN:-$GH_TOKEN}" gh pr merge "$PR" --repo "$REPO" --auto --squash 2>&1); then
-            echo "Auto-merge enabled for PR #$PR; GitHub will merge once required checks are green."
-          else
-            echo "Enable auto-merge failed: $merge_err"
-            echo "PR may already be mergeable (clean status); attempting a direct squash merge..."
-            if direct_err=$(GH_TOKEN="${ENQUEUE_TOKEN:-$GH_TOKEN}" gh pr merge "$PR" --repo "$REPO" --squash 2>&1); then
-              echo "PR #$PR merged directly (or enqueued, when the merge queue is active)."
-            else
-              # A concurrent trigger (check_run + workflow_run + review all
-              # fire for one PR) may have enqueued it first — that's success.
-              case "$direct_err" in
-                *[Aa]lready*[Qq]ueue*|*[Aa]lready*merg*)
-                  echo "PR #$PR already queued/merged by a concurrent trigger; nothing to do."
-                  exit 0 ;;
-              esac
-              # GOL-2408: this used to be ::warning:: + exit 0, so the job went
-              # GREEN while the PR sat APPROVED/CLEAN un-enqueued (#675). Fail
-              # loudly so the stall is visible in the run list, not silent.
-              echo "::error::Could not enable auto-merge OR merge/enqueue PR #$PR."
-              echo "::error::auto-merge error: $merge_err"
-              echo "::error::direct-merge error: $direct_err"
-              echo "::error::Approval still stands; a maintainer must enqueue (check token permissions, 'Allow auto-merge', branch up to date)."
-              exit 1
-            fi
-          fi
-
-          # ── GOL-2524: watch the enqueue land ──────────────────────────────
-          # Unlike grove-odoo-modules this workflow has no merge poll loop, so
-          # without this it would exit GREEN the instant the enqueue returned —
-          # which is exactly the moment a dead merge group starts its silent
-          # 30-minute countdown. Watch just long enough to tell a dispatched
-          # group from a dead one, and stop as soon as the answer is known: the
-          # PR merged, it was never queued, or the group has runs.
-          for i in $(seq 1 12); do   # up to ~4 min (12 × 20s)
-            if [ "$(gh pr view "$PR" --repo "$REPO" --json state -q '.state')" = "MERGED" ]; then
-              echo "PR #$PR merged."
-              exit 0
-            fi
-            if WEDGE=$(detect_queue_wedge); then
-              printf '%s\n' "$WEDGE"
-              exit 1
-            fi
-            if queue_group_dispatched; then
-              echo "Merge group for PR #$PR has workflow runs; the queue owns it from here."
-              exit 0
-            fi
-            sleep 20
+          # Three reads, 10s apart. Stop at the first definite answer; keep
+          # looking only while the state is unreadable or `unarmed`, so the
+          # instant between GitHub consuming an auto-merge request and the
+          # queue entry appearing can never be reported as "not armed".
+          ARM=""
+          for i in 1 2 3; do
+            ARM=$(arm_state || true)
+            case "$ARM" in
+              "")        echo "Could not read auto-merge / merge-queue state for PR #$PR (attempt $i/3)…" ;;
+              unarmed*)  echo "PR #$PR is not armed (read $i/3)…" ;;
+              *)         break ;;
+            esac
+            [ "$i" = 3 ] || sleep 10
           done
-          echo "PR #$PR: no dead-group signature within the watch window; leaving it to the merge queue."
+          ARM_KIND=$(printf '%s' "$ARM" | cut -f1)
+          ARM_BY=$(printf '%s' "$ARM" | cut -f2)
+
+          # GraphQL reports the Actions bot as `github-actions`; REST as
+          # `github-actions[bot]`. Either one is the default token.
+          BY_DEFAULT_TOKEN=0
+          case "$ARM_BY" in
+            github-actions|"github-actions[bot]") BY_DEFAULT_TOKEN=1 ;;
+          esac
+
+          ARM_CMD="GH_TOKEN=<broker App token> gh pr merge $PR --repo $REPO --squash --auto   (if GitHub answers 'clean status', the PR is already mergeable: run it again without --auto to enqueue)"
+
+          case "$ARM_KIND" in
+            merged)
+              echo "PR #$PR is already merged."
+              exit 0 ;;
+            closed)
+              echo "PR #$PR was closed without merging; nothing to verify."
+              exit 0 ;;
+            queued|armed)
+              if [ "$BY_DEFAULT_TOKEN" = "0" ]; then
+                echo "PR #$PR approved; $ARM_KIND by '$ARM_BY'. The merge queue owns it from here."
+                exit 0
+              fi
+              # Armed or enqueued by the default token (before this change
+              # landed, or by another workflow): that IS the dead-group path.
+              if [ "$ARM_KIND" = "queued" ]; then
+                FIX="It is in the merge queue under that identity, so its merge group will get no workflow runs. Dequeue and re-enqueue it under the agent App identity: docs/RUNBOOK-merge-queue-enqueue-identity.md, 'Rescue procedure'."
+              else
+                FIX="Disable and re-arm it under the agent App identity: GH_TOKEN=<broker App token> gh pr merge $PR --repo $REPO --disable-auto, then $ARM_CMD"
+              fi
+              echo "::error title=Approved, but $ARM_KIND by GITHUB_TOKEN (GOL-3164)::PR #$PR is approved, but it was $ARM_KIND by '$ARM_BY' (the Actions default token). An enqueue under that identity builds a merge group with zero workflow runs, which stalls the queue for ~30 minutes and then ejects the PR unmerged. $FIX"
+              comment_once "$UNARMED_MARKER
+          **Approved, but $ARM_KIND by \`$ARM_BY\` (the Actions default token).** An enqueue under that identity builds a merge group with no workflow runs, which stalls the merge queue and then ejects this PR unmerged.
+
+          Owner action: $FIX"
+              exit 1 ;;
+            unarmed)
+              echo "::error title=Approved but not armed (GOL-3164)::PR #$PR is approved, but auto-merge is not armed, so nothing will merge it. This workflow never enqueues on GITHUB_TOKEN (that builds a dead merge group). Owner action: arm it under the agent App identity (broker-minted token, never GITHUB_TOKEN): $ARM_CMD"
+              comment_once "$UNARMED_MARKER
+          **Approved but not armed.** \`github-actions[bot]\` has approved this PR, but auto-merge is not enabled, so nothing will merge it. The auto-approve workflow does not enqueue PRs itself: an enqueue on the Actions default token builds a merge group with no workflow runs.
+
+          Owner action: arm it under the agent App identity (broker-minted token, never \`GITHUB_TOKEN\`):
+
+          \`$ARM_CMD\`"
+              exit 1 ;;
+            *)
+              # Fail-loud rather than assume: an unreadable state would
+              # otherwise be a green run on a PR nobody is going to merge.
+              echo "::error title=Approved; arming state unreadable (GOL-3164)::PR #$PR is approved, but its auto-merge / merge-queue state could not be read (got: '${ARM:-<empty>}'). Check that it is armed under the agent App identity; if not: $ARM_CMD"
+              exit 1 ;;
+          esac

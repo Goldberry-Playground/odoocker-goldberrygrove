@@ -2,10 +2,9 @@
 // Behavioral test for auto-approve.yml's stacked-PR gate (GOL-3489).
 //
 // What it protects:
-//   `main` has a merge queue, so the workflow's `gh pr merge --squash` is an
-//   ENQUEUE there and the queue performs the real merge later. A topic branch
-//   has no queue: the very same call is a DIRECT merge, pushed by the default
-//   `GITHUB_TOKEN` (the App enqueue identity is still unprovisioned, GOL-3337).
+//   A topic branch has no merge queue, so a `gh pr merge` there is a DIRECT
+//   merge. When this workflow still merged (before GOL-3164), that merge was
+//   pushed by the default `GITHUB_TOKEN`.
 //   That push moves the head of the PARENT PR — the one whose base is the topic
 //   branch — under a self-triggered identity, so GitHub materialises every
 //   `pull_request` workflow on the parent at `action_required` and the same
@@ -17,7 +16,10 @@
 //   The invariant: an agent PR whose base is NOT the default branch is APPROVED
 //   and NOT merged by this workflow, and the run says so (a `::notice::` naming
 //   the base branch and the owner's merge command). A `main`-based agent PR
-//   still goes through to `gh pr merge` exactly as before (the contrast twin).
+//   is not merged by the workflow either (GOL-3164), but it takes the other
+//   exit: the "is auto-merge armed?" check, covered in
+//   auto-approve-never-enqueues.test.mjs. The contrast twin here only pins that
+//   the two paths stay distinct.
 //
 //   The step's shell body is read out of the real workflow (no copy of it lives
 //   here) and executed under bash with a fake `gh` on PATH that answers the
@@ -125,7 +127,8 @@ case "\${1:-} \${2:-}" in
   "pr review"|"workflow run"|"pr comment")
     : ;;
   "api graphql")
-    emit '{"data":{"repository":{"pullRequest":{"id":"PR_kwDOfake","mergeQueueEntry":null,"reviewThreads":{"nodes":[]}}}}}' ;;
+    # Armed by the agent App: the healthy resting state of an agent PR on main.
+    emit '{"data":{"repository":{"pullRequest":{"id":"PR_kwDOfake","state":"OPEN","autoMergeRequest":{"enabledBy":{"login":"agenticos-developer"}},"mergeQueueEntry":null,"reviewThreads":{"nodes":[]}}}}}' ;;
   "api "*)
     case "\${2:-}" in
       *check-runs*) emit '{"check_runs":[{"name":"agent-review/ada","status":"completed","conclusion":"success"}]}' ;;
@@ -162,7 +165,6 @@ function runStep({ base, author = "app/agenticos-developer", defaultBranch = "ma
       // The step's own `env:` block, as the runner would set it.
       GH_TOKEN: "fake-github-token",
       REPO,
-      ENQUEUE_TOKEN: "",
       DEFAULT_BRANCH: defaultBranch,
       // From the "Resolve target PR number" step via $GITHUB_ENV.
       PR,
@@ -213,6 +215,10 @@ check("stacked agent PR: the workflow does NOT call `gh pr merge` (the whole fix
   );
 });
 
+check("stacked agent PR: exits before the armed check (a notice, not the red 'not armed' failure)", () => {
+  assert(!stacked.calls.some((c) => c.startsWith("api graphql")), "a stacked PR reached the armed check");
+});
+
 check("stacked agent PR: no post-merge build dispatch either", () => {
   assert(!stacked.calls.some((c) => c.startsWith("workflow run ")), "a workflow_dispatch was fired for a PR that was not merged");
 });
@@ -227,12 +233,11 @@ check("stacked agent PR: a ::notice:: names the base branch and the owner's merg
 
 const onMain = runStep({ base: "main" });
 
-check("contrast twin — agent PR on `main`: approved AND handed to `gh pr merge` as before", () => {
+check("contrast twin — armed agent PR on `main`: approved, reaches the armed check, no stacked notice", () => {
   assert(onMain.status === 0, `exit ${onMain.status}\n${onMain.stdout}\n${onMain.stderr}`);
   assert(approvals(onMain.calls).length === 1, `approve calls: ${JSON.stringify(approvals(onMain.calls))}`);
-  const m = merges(onMain.calls);
-  assert(m.length === 1, `expected exactly one merge call, got: ${JSON.stringify(m)}\n${onMain.stdout}`);
-  assert(m[0].includes(`pr merge ${PR} `) && m[0].includes("--squash"), `merge call is not a squash of the PR: ${m[0]}`);
+  assert(merges(onMain.calls).length === 0, `the workflow must never call gh pr merge (GOL-3164): ${JSON.stringify(merges(onMain.calls))}`);
+  assert(onMain.calls.some((c) => c.startsWith("api graphql")), "a `main` PR must reach the auto-merge armed check");
   assert(!onMain.stdout.split("\n").some((l) => l.startsWith("::notice")), "a `main` PR must not raise the stacked-PR notice");
 });
 
@@ -240,7 +245,8 @@ check("the gate keys off the repo default branch, not a hard-coded `main`", () =
   // Same topic base, but the repo's default branch IS that branch: not stacked.
   const r = runStep({ base: "trunk", defaultBranch: "trunk" });
   assert(r.status === 0, `exit ${r.status}\n${r.stdout}\n${r.stderr}`);
-  assert(merges(r.calls).length === 1, `expected a merge when base == default branch, got: ${JSON.stringify(merges(r.calls))}`);
+  assert(!r.stdout.split("\n").some((l) => l.startsWith("::notice")), "base == default branch must not be treated as stacked");
+  assert(r.calls.some((c) => c.startsWith("api graphql")), "base == default branch must reach the auto-merge armed check");
 });
 
 check("stacked MAINTAINER PR: approve-only path unchanged (no merge, no notice needed)", () => {

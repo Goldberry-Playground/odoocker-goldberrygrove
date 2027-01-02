@@ -107,20 +107,20 @@
 #                          (default 0 -- needs a board decision, see below)
 #
 # ARM_UNAPPROVED is the conservative/steady-state switch. Default 0 arms only
-# already-APPROVED PRs -- exactly the set `auto-approve.yml` has already decided
-# to merge, so arming them changes nothing but the enqueuing identity. But that
-# default is also structurally TOO LATE to be the steady state: by the time
-# auto-approve.yml has approved a PR it has already performed the enqueue on
-# `GITHUB_TOKEN`, which is the wedge. Useful arming happens BEFORE approval, so
-# an automated sweep has to run with ARM_UNAPPROVED=1.
+# already-APPROVED PRs -- exactly the set `auto-approve.yml` has already
+# approved. Since GOL-3164 auto-approve.yml never enqueues (it fails red with
+# "approved but not armed" instead), so the default is no longer too late: an
+# approved, unarmed PR simply waits until this script (or its owner) arms it.
+# ARM_UNAPPROVED=1 arms BEFORE approval, so the PR merges the moment the
+# approval lands and that red run never happens.
 #
 # Pre-approval arming is only a semantic change for ONE class of PR (GOL-3118):
 # an agent PR that touches a protected path. auto-approve.yml hard-withholds its
 # approval there, so such a PR waits for a human review -- and pre-arming it
 # would make that human's approval *be* the merge, instead of a reviewer
 # approving and someone then deciding to enqueue. For every OTHER agent PR,
-# auto-approve.yml was going to approve and enqueue it anyway, so pre-arming
-# changes nothing but the enqueuing identity.
+# auto-approve.yml was going to approve it anyway, so pre-arming only decides
+# that the merge follows the approval without a second step.
 #
 # So ARM_UNAPPROVED=1 skips unapproved protected-path PRs, using the TARGET
 # repo's own base-branch `scripts/ci/protected-paths-carveout.mjs` -- the same
