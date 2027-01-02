@@ -811,9 +811,9 @@ variable "nursery_planner_enabled" {
 }
 
 variable "nursery_checkout_hold" {
-  description = "Maintenance hold on PROD nursery checkout (GOL-4191). true = emit CHECKOUT_HOLD=1 (RUN_TIME) on the nursery app only; the nursery /api/checkout and /api/checkout/session routes then answer 503 code=checkout_paused BEFORE calling Odoo, so no order is created and no Stripe Checkout session or charge can start, and the checkout page shows the paused copy. false (default) = env omitted = normal checkout. Lives on the storefront app, not in Odoo, so an Odoo restart or -u during the company-3 detach -> books bootstrap window (GOL-4185 / GOL-4021) cannot clear it. A flip is a same-image redeploy of the nursery app only (farm / GGG / hub untouched). Needs a nursery image that carries the grove-sites gate code to have any effect. Normally flipped with -var on a targeted apply for the window and left false in code; see docs/RUNBOOK-nursery-checkout-hold.md."
+  description = "Maintenance hold on PROD nursery checkout (GOL-4191). true = emit CHECKOUT_HOLD=1 (RUN_TIME) on the nursery app only; the nursery /api/checkout and /api/checkout/session routes then answer 503 code=checkout_paused BEFORE calling Odoo, so no order is created and no Stripe Checkout session or charge can start, and the checkout page shows the paused copy. false (default) = env omitted = normal checkout. Lives on the storefront app, not in Odoo, so an Odoo restart or -u during the company-3 detach -> books bootstrap window (GOL-4185 / GOL-4021) cannot clear it. A flip is a same-image redeploy of the nursery app only (farm / GGG / hub untouched). Needs a nursery image that carries the grove-sites gate code to have any effect. Normally flipped with -var on a targeted apply for a short window and left false in code. Since 2027-01-01 the default is TRUE: sales are paused for a legal reason, not a maintenance window, and promote-storefronts applies this app from main on every train, so a false default would reopen checkout at the next promote. Reopening = set false here, merge, promote; see docs/RUNBOOK-nursery-checkout-hold.md."
   type        = bool
-  default     = false
+  default     = true # 2027-01-01: nursery sales paused (waitlist only) until Josh reopens them. Do not set false without his say.
 }
 
 variable "nursery_rum_enabled" {
