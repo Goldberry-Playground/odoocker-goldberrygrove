@@ -163,6 +163,17 @@ resource "digitalocean_app" "hub" {
         }
       }
 
+      # GA4 (+ Meta Pixel if ever set) for the hub (GOL-4078). Omitted unless
+      # var.marketing_tags_enabled and the hub has an ID; see local.marketing_tag_env.
+      dynamic "env" {
+        for_each = local.marketing_tag_env["hub"]
+        content {
+          key   = env.key
+          value = env.value
+          scope = "RUN_TIME"
+        }
+      }
+
       # Signed webhook secret so grove-sites' /api/revalidate can be poked by
       # Odoo / Ghost on content change. GENERAL, not SECRET (see var docs).
       env {
@@ -244,6 +255,20 @@ locals {
   # Tenants whose storefront ships a newsletter capture route (GOL-3456);
   # CAPTURE_ALERT_WEBHOOK_URL is only set on these.
   capture_alert_tenants = ["goldberry", "nursery"]
+
+  # GA4 + Meta Pixel env per prod app (GOL-4078, variables.tf). Empty map =
+  # no env at all for that app; MARKETING_TAGS_ENABLED only rides along when
+  # the app actually has an ID, so the switch can never point at a blank tag.
+  marketing_tag_ids = {
+    for app in ["hub", "goldberry", "nursery", "ggg"] : app => merge(
+      lookup(var.ga4_measurement_ids, app, "") != "" ? { GA4_MEASUREMENT_ID = var.ga4_measurement_ids[app] } : {},
+      lookup(var.meta_pixel_ids, app, "") != "" ? { META_PIXEL_ID = var.meta_pixel_ids[app] } : {},
+    )
+  }
+  marketing_tag_env = {
+    for app, ids in local.marketing_tag_ids : app =>
+    var.marketing_tags_enabled && length(ids) > 0 ? merge({ MARKETING_TAGS_ENABLED = "true" }, ids) : {}
+  }
 
   tenant_apps = {
     goldberry = { image = "grove-goldberry", instance_count = 1 }
@@ -417,6 +442,18 @@ resource "digitalocean_app" "tenant" {
         content {
           key   = "OO_RUM_CLIENT_TOKEN"
           value = var.oo_rum_client_token
+          scope = "RUN_TIME"
+        }
+      }
+
+      # GA4 + Meta Pixel (GOL-4074 / GOL-4078), all tenants. Same runtime
+      # contract as RUM, but its own switch: var.marketing_tags_enabled false
+      # = all omitted = the rollback. Per-app IDs in variables.tf.
+      dynamic "env" {
+        for_each = local.marketing_tag_env[each.key]
+        content {
+          key   = env.key
+          value = env.value
           scope = "RUN_TIME"
         }
       }
