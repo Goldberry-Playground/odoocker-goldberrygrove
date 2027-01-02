@@ -175,6 +175,15 @@ To verify, run the same two curls. Both should now return **400**, a validation
 error for the empty body, with no `x-do-orig-status: 503` header. Then the checkout page should show no paused
 copy and Pay should be enabled.
 
+**Alert rule to change when the hold comes off for good.**
+`rum-checkout-refusal-warning` (`openobserve/alerts.json`) does not count 503 or
+504 on `/api/checkout` and `/api/checkout/session`, because a browser cannot
+tell the hold from a real gateway error. Once nursery sales are open again,
+remove `AND resource_status_code NOT IN (503, 504)` from its SQL, update
+`test_the_checkout_hold_does_not_fire` in `scripts/test_rum_alert_rules.py`,
+and run `make monitoring-setup` on `grove-obs`. For a short maintenance window
+leave the rule alone.
+
 ## Rollback / failure
 
 - **Books steps fail (setup_books or the Stripe re-point):** leave the hold

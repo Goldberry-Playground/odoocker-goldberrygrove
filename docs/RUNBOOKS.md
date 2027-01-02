@@ -1,6 +1,6 @@
 # Grove Runbooks
 
-> **2026-12-06:** two limits of this page. (1) The remediation steps (`docker logs grove-<tenant>`, `make restart-odoo`, `docker-compose.override.production.yml` memory limits, acme-companion) are for the LOCAL compose stack. On prod the storefronts are App Platform apps (`doctl apps logs`), Odoo runs from `/etc/grove` on `grove-prod-odoo` (`docker compose logs odoo`), Postgres is DO Managed PG and TLS is Caddy. (2) Only the keys in the table below have a section; several `runbook_key` values in `openobserve/alerts.json` (for example `checkout-broken`, `cart-broken`, `catalog-empty`, `odoo-error-rate`) have none yet, so their Discord link lands on this page without an entry.
+> **2026-12-06:** two limits of this page. (1) The remediation steps (`docker logs grove-<tenant>`, `make restart-odoo`, `docker-compose.override.production.yml` memory limits, acme-companion) are for the LOCAL compose stack. On prod the storefronts are App Platform apps (`doctl apps logs`), Odoo runs from `/etc/grove` on `grove-prod-odoo` (`docker compose logs odoo`), Postgres is DO Managed PG and TLS is Caddy. (2) Only the keys in the table below have a section; several `runbook_key` values in `openobserve/alerts.json` (for example `cart-broken`, `catalog-empty`, `odoo-error-rate`) have none yet, so their Discord link lands on this page without an entry.
 
 One entry per alert key emitted by OpenObserve and routed through Keep. Each Discord notification links here via the `runbook_key` field. Keep the table in this file aligned with the `runbook_key` values in `openobserve/alerts.json`. Procedures that no alert links to are listed under [Operational runbooks](#operational-runbooks) at the end.
 
@@ -13,6 +13,8 @@ One entry per alert key emitted by OpenObserve and routed through Keep. Each Dis
 | [`ghost-down`](#ghost-down) | warning | `ghost-down-warning` |
 | [`postgres-down`](#postgres-down) | critical | `postgres-down-critical` |
 | [`ssl-expiring`](#ssl-expiring) | warning | `ssl-expiring-warning` |
+| [`checkout-broken`](#checkout-broken) | warning | `rum-checkout-refusal-warning`, `rum-purchase-drop-warning` |
+| [`rum-silent`](#rum-silent) | warning | `rum-silent-warning` |
 | [`smoke-test-no-action-needed`](#smoke-test-no-action-needed) | (test) | smoke-test-monitoring.sh |
 
 ---
@@ -167,6 +169,43 @@ If Postgres won't start at all, you may need to roll back to a sanitized snapsho
 ### Common fixes
 - **Let's Encrypt rate-limit:** check the acme-companion logs for "429 Too Many Requests".
 - **Cert renewal hook misfired:** manually run renewal: `docker exec acme-companion /app/force_renew`.
+
+---
+
+## checkout-broken
+
+**Severity:** warning · **Likely impact:** a shopper could not get a shipping quote or reach the pay page.
+
+### Symptoms
+- `rum-checkout-refusal-warning`: a shopper's browser got a 4xx/5xx from `/api/cart/quote`, `/api/checkout` or `/api/checkout/session` on `atthegrovenursery.com` in the last 15 minutes. The Discord row names the route, the status and how many sessions.
+- `rum-purchase-drop-warning`: 5 or more shoppers started checkout in an hour and none paid.
+
+Synthetic monitor sessions are not counted in either rule.
+
+### Check first
+1. Find the session in OpenObserve (`_rumdata`, last hour):
+   `SELECT _timestamp, session_id, resource_url, resource_status_code, view_url FROM "_rumdata" WHERE type = 'resource' AND resource_status_code >= 400 AND resource_url LIKE '%/api/c%' ORDER BY _timestamp DESC`
+2. Match the time to the nursery app log (`doctl apps logs <app id> --type run`) and the Odoo log on `grove-prod-odoo` (`docker compose logs odoo --since 1h | grep -E 'cart/quote|checkout'`). The response body with the reason is there; RUM keeps only the status code.
+3. A 400 on `/api/cart/quote` is usually an address the quote cannot handle (2026-12-31: no planting zone for the ZIP). One shopper with a typo is not an outage; the same status from several sessions is.
+
+### Not counted
+- 503 and 504 on `/api/checkout` and `/api/checkout/session`. That is what the nursery checkout hold looks like from a browser ([RUNBOOK-nursery-checkout-hold.md](RUNBOOK-nursery-checkout-hold.md)). Take them out of the rule's exclusion when the hold comes off.
+- `/api/checkout/promo`.
+
+---
+
+## rum-silent
+
+**Severity:** warning · **Likely impact:** none for shoppers. Every other `rum-*` rule is blind until this clears.
+
+### Symptoms
+- No `_rumdata` rows with `service = 'grove-nursery'` for 12 hours. Synthetic monitor sessions count, so this means the pipeline stopped, not that the shop was quiet.
+
+### Check first
+1. Is the tracker on? The nursery app needs `RUN_TIME` env `RUM_ENABLED`, `OO_RUM_SITE` and `OO_RUM_CLIENT_TOKEN` (`var.nursery_rum_enabled`, production `apps.tf`). A storefront promote from a branch without them turns it off.
+2. Is the public RUM endpoint up? It is the Caddy vhost on `grove-obs` (`observability/compose/Caddyfile-rum.tpl`). Load a nursery page and look for the `/rum/v1/` request in the browser network tab: blocked, CORS error or 5xx.
+3. Is OpenObserve ingesting anything? Check `synthetic_uptime` for fresh rows. If that is stale too, the problem is OpenObserve or the droplet disk, not RUM.
+4. Did the synthetic monitors stop (`synthetic-nursery` workflow disabled or failing)? With sales paused they are most of the traffic.
 
 ---
 
