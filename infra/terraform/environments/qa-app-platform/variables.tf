@@ -25,7 +25,11 @@ variable "admin_ip_cidrs" {
   # it once he is back on a listed address.
   # 173.80.209.106/32: the operator's address on 2026-12-16 (Train #7 promote
   # day), appended in all three environments.
-  default = ["74.47.41.38/32", "173.84.140.152/32", "173.84.141.217/32", "97.102.229.40/32", "173.80.209.106/32"]
+  # 74.43.102.72/32: operator's current address (2026-12-29), appended per
+  # docs/RUNBOOK-refresh-admin-ip-cidrs.md across all three environments.
+  # 173.80.243.249/32: operator's remote office address (2026-12-30), appended
+  # in all three environments.
+  default = ["74.47.41.38/32", "173.84.140.152/32", "173.84.141.217/32", "97.102.229.40/32", "173.80.209.106/32", "74.43.102.72/32", "173.80.243.249/32"]
   validation {
     condition     = length(var.admin_ip_cidrs) > 0 && alltrue([for c in var.admin_ip_cidrs : can(regex("^[0-9.]+/[0-9]+$", c))])
     error_message = "admin_ip_cidrs must be a non-empty list of IPv4 CIDRs like [\"74.47.41.38/32\"]."
