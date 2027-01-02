@@ -210,6 +210,12 @@ write_files:
       # alerts plus the live ZIP quote alerts (GOL-3927 / GOL-3928). Falls back
       # to ORDERS, then OPS above when empty. Same bare-URL / no-/slack rule.
       DISCORD_SHIPPING_WEBHOOK_URL=${discord_shipping_webhook_url}
+      # Interactive order cards (GOL-1980 / GOL-4309): grove_headless POSTs each
+      # new order to <DISCORD_BRIDGE_BASE_URL>/orders/alert with this shared
+      # secret. Both empty => inert. Unquoted: the TF-var validations forbid
+      # whitespace and shell metacharacters.
+      ORDER_ALERT_SECRET=${order_alert_secret}
+      DISCORD_BRIDGE_BASE_URL=${discord_bridge_base_url}
       # Discord calendar (GOL-3831, grove-odoo-modules#395 phase C). grove_calendar
       # reads these from os.environ via the compose environment: block. EVENTS =
       # the channel for the Monday "Coming up" digest, falls back to DISCORD_OPS
